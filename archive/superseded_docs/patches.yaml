@@ -1,0 +1,35 @@
+project: DEPI Cloud Retail Data Lake & Data Warehouse
+version: 1.0.0
+patches:
+  - id: P01
+    name: Immutable RAW ingestion
+    status: implemented
+    depends_on: []
+  - id: P02
+    name: Source profiling and schema inventory
+    status: implemented
+    depends_on: [P01]
+  - id: P03
+    name: Data quality engine and quarantine
+    status: implemented
+    depends_on: [P02]
+  - id: P04
+    name: Processed transformations and Parquet output
+    status: implemented
+    depends_on: [P01, P03]
+  - id: P05
+    name: Star schema and Fact Sales
+    status: implemented
+    depends_on: [P04]
+  - id: P06
+    name: Reconciliation and analytical SQL
+    status: scaffolded
+    depends_on: [P05]
+  - id: P07
+    name: Pipeline orchestration and run manifest
+    status: implemented_local
+    depends_on: [P01, P03, P04, P05]
+  - id: P08
+    name: Testing, monitoring and Azure deployment guide
+    status: scaffolded
+    depends_on: [P03, P05, P07]

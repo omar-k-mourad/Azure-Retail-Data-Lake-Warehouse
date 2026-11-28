@@ -1,0 +1,14 @@
+test_id,test,expected,actual,result
+S1.1,HTTPS-only traffic,true,True,PASS
+S1.2,Minimum TLS version,TLS1_2,TLS1_2,PASS
+S1.3,Anonymous blob access disabled,false,False,PASS
+S1.4,Hierarchical namespace (ADLS Gen2),true,True,PASS
+S2.1,Anonymous read of curated blob,401/403/404/409,401,PASS
+S2.2,Anonymous list of curated,401/403/404/409,401,PASS
+S3.1,analyst SAS: list curated,200,200,PASS
+S3.2,analyst SAS: read curated blob,200/206,206,PASS
+S3.3,analyst SAS: write to curated,401/403 (denied),403,PASS
+S3.4,analyst SAS: delete in curated,401/403 (denied),403,PASS
+S3.5,analyst SAS: list raw,403 (denied),403,PASS
+S3.6,analyst SAS: list processed,403 (denied),403,PASS
+S3.7,analyst SAS: list audit,403 (denied),403,PASS

@@ -1,0 +1,7 @@
+run_id,status,start_utc,end_utc,duration_s,simulate_failure,run_spark,message
+a20325fe-eac7-11f1-960c-08b4d2566390,Failed,2026-11-28T01:04:19.117634+00:00,2026-11-28T01:06:38.786866+00:00,140,False,False,Operation on target Fail_With_Handled_Error failed: DEPI pipeline failed; alert recorded at audit/alerts/adf_a20325fe-eac7-11f1-960c-08b4d2566390.json
+1c3c1595-eb1a-11f1-a455-08b4d2566390,Failed,2026-11-28T10:54:42.481982+00:00,2026-11-28T10:58:16.695723+00:00,214,False,False,Operation on target Fail_With_Handled_Error failed: DEPI pipeline failed; alert recorded at audit/alerts/adf_1c3c1595-eb1a-11f1-a455-08b4d2566390.json
+44724d32-eb1c-11f1-9cdd-08b4d2566390,Succeeded,2026-11-28T11:10:10.248304+00:00,2026-11-28T11:12:04.891201+00:00,115,False,False,
+8e009450-eb1c-11f1-b16e-08b4d2566390,Succeeded,2026-11-28T11:12:12.151264+00:00,2026-11-28T11:14:01.868255+00:00,110,False,False,
+d5756710-eb1c-11f1-8546-08b4d2566390,Succeeded,2026-11-28T11:14:12.539329+00:00,2026-11-28T11:16:13.428829+00:00,121,False,False,
+2ee1721a-eb1d-11f1-9bed-08b4d2566390,Failed,2026-11-28T11:16:42.201557+00:00,2026-11-28T11:19:10.882354+00:00,149,True,False,Operation on target Fail_With_Handled_Error failed: DEPI pipeline failed; alert recorded at audit/alerts/adf_2ee1721a-eb1d-11f1-9bed-08b4d2566390.json

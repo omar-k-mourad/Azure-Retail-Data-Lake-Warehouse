@@ -1,0 +1,4 @@
+attempt,pipeline_run_id,status,fact_sales_rows,dq_failed_rules,row_reconciliation,analyst_curated_read,analyst_raw_denied,analyst_write_denied,screenshot_path,notes
+1,,,,,,,,,,
+2,,,,,,,,,,
+3,,,,,,,,,,

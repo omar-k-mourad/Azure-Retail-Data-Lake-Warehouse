@@ -1,0 +1,17 @@
+{
+  "name": "LS_RetailDedicatedPool",
+  "properties": {
+    "type": "AzureSqlDW",
+    "typeProperties": {
+      "server": "<workspace-name>.sql.azuresynapse.net",
+      "database": "retaildw",
+      "encrypt": "mandatory",
+      "trustServerCertificate": false,
+      "authenticationType": "SystemAssignedManagedIdentity"
+    },
+    "connectVia": {
+      "referenceName": "AutoResolveIntegrationRuntime",
+      "type": "IntegrationRuntimeReference"
+    }
+  }
+}

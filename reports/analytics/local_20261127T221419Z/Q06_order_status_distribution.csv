@@ -1,0 +1,8 @@
+order_status,item_rows,orders,item_value,pct_of_items
+delivered,110197,96478,13221498.11,97.82
+shipped,1185,1106,150727.44,1.05
+canceled,542,461,95235.27,0.48
+invoiced,359,312,61526.37,0.32
+processing,357,301,60439.22,0.32
+unavailable,7,6,2007.69,0.01
+approved,3,2,209.6,0.0

@@ -1,0 +1,14 @@
+{
+  "linkedServiceName": {"referenceName": "LS_ADLS", "type": "LinkedServiceReference"},
+  "parameters": {"table": {"type": "string"}},
+  "type": "Parquet",
+  "typeProperties": {
+    "location": {
+      "type": "AzureBlobFSLocation",
+      "fileSystem": "curated",
+      "folderPath": {"value": "@dataset().table", "type": "Expression"},
+      "fileName": "data.parquet"
+    },
+    "compressionCodec": "snappy"
+  }
+}

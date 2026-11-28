@@ -1,0 +1,9 @@
+{
+  "type": "AzureDatabricks",
+  "typeProperties": {
+    "domain": "https://adb-7405618675418055.15.azuredatabricks.net",
+    "authentication": "MSI",
+    "workspaceResourceId": "/subscriptions/a0dfb4b5-b3d9-479c-9ac2-c4a2bc57636d/resourceGroups/rg-depi-retail-dev/providers/Microsoft.Databricks/workspaces/dbw-depi-retail",
+    "existingClusterId": "1128-002046-w02uykrh"
+  }
+}

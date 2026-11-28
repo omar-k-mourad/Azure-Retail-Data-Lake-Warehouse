@@ -1,0 +1,29 @@
+# Python environments and build output
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Test and coverage output
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Secrets: never commit; .env.example holds placeholders only
+.env
+
+# Data: the source archive and the local lake are regenerated on each machine
+data/source/*
+!data/source/.gitkeep
+data/lake/
+
+# Temporary files
+reports/generated/
+reports/azure_validation/downloaded/
+*.log
+~$*
+.DS_Store
+Thumbs.db

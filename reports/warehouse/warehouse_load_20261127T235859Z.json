@@ -1,0 +1,78 @@
+{
+  "loaded_at_utc": "20261127T235859Z",
+  "pipeline_run_id": "20261127T230247Z_7228eb5f",
+  "source": "azure",
+  "server": "sql-depi-retail-2026.database.windows.net",
+  "database": "sqldb-depi-retail",
+  "duration_seconds": 455.51,
+  "checks": [
+    {
+      "check": "row count dim_date",
+      "curated": 774,
+      "warehouse": 774,
+      "pass": true
+    },
+    {
+      "check": "row count dim_product",
+      "curated": 32951,
+      "warehouse": 32951,
+      "pass": true
+    },
+    {
+      "check": "row count dim_customer",
+      "curated": 99441,
+      "warehouse": 99441,
+      "pass": true
+    },
+    {
+      "check": "row count dim_store",
+      "curated": 3095,
+      "warehouse": 3095,
+      "pass": true
+    },
+    {
+      "check": "row count fact_sales",
+      "curated": 112650,
+      "warehouse": 112650,
+      "pass": true
+    },
+    {
+      "check": "total sales_amount",
+      "curated": 13591643.7,
+      "warehouse": 13591643.7,
+      "pass": true
+    },
+    {
+      "check": "enforced & trusted fact foreign keys",
+      "curated": 4,
+      "warehouse": 4,
+      "pass": true
+    },
+    {
+      "check": "view rpt.vw_sales_detail returns rows",
+      "curated": null,
+      "warehouse": 112650,
+      "pass": true
+    },
+    {
+      "check": "view rpt.vw_monthly_sales_by_store_category returns rows",
+      "curated": null,
+      "warehouse": 24719,
+      "pass": true
+    },
+    {
+      "check": "view rpt.vw_customer_purchase_history returns rows",
+      "curated": null,
+      "warehouse": 95458,
+      "pass": true
+    },
+    {
+      "check": "view rpt.vw_top_performers returns rows",
+      "curated": null,
+      "warehouse": 35856,
+      "pass": true
+    }
+  ],
+  "passed": 11,
+  "total": 11
+}

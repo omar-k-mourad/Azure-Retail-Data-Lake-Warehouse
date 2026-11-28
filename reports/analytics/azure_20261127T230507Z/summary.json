@@ -1,0 +1,24 @@
+{
+  "executed_at_utc": "20261127T230507Z",
+  "engine": "DuckDB 2.0.1",
+  "source": "azure",
+  "location": "https://depiretaildata2026.blob.core.windows.net/curated",
+  "table_row_counts": {
+    "fact_sales": 112650,
+    "dim_product": 32951,
+    "dim_customer": 99441,
+    "dim_store": 3095,
+    "dim_date": 774
+  },
+  "setup_seconds": 18.849,
+  "query_count": 14,
+  "queries_ok": 14,
+  "queries_within_sla": 14,
+  "sla_seconds": 10.0,
+  "pct_within_sla": 100.0,
+  "sla_target_pct": 90.0,
+  "sla_met": true,
+  "max_cold_seconds": 7.2819,
+  "median_cold_seconds": 2.7443999999999997,
+  "note": "Cold = first execution in the session (for azure: includes reading Parquet over HTTPS from ADLS)."
+}

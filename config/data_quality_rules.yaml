@@ -1,0 +1,44 @@
+rules:
+  - {id: DQ01, entity: order_items, field: order_id, rule: not_null, severity: CRITICAL}
+  - {id: DQ02, entity: order_items, field: order_item_id, rule: not_null, severity: CRITICAL}
+  - {id: DQ03, entity: order_items, fields: [order_id, order_item_id], rule: unique_keep_first_then_quarantine_duplicates, severity: CRITICAL}
+  - {id: DQ04, entity: order_items, field: price, rule: numeric_nonnegative, severity: HIGH}
+  - {id: DQ05, entity: order_items, field: freight_value, rule: numeric_nonnegative, severity: HIGH}
+  - {id: DQ06, entity: orders, field: order_id, rule: not_null, severity: CRITICAL}
+  - {id: DQ07, entity: orders, field: order_id, rule: unique, severity: CRITICAL}
+  - {id: DQ08, entity: reviews, field: review_score, rule: range_1_5, severity: HIGH}
+  - {id: DQ09, entity: products, field: product_id, rule: not_null, severity: CRITICAL}
+  - {id: DQ10, entity: customers, field: customer_id, rule: not_null, severity: CRITICAL}
+  - {id: DQ11, entity: sellers, field: seller_id, rule: not_null, severity: CRITICAL}
+  - {id: DQ12, entity: payments, field: payment_value, rule: numeric_nonnegative, severity: HIGH}
+  - {id: DQ13, entity: order_items, field: product_id, rule: foreign_key_products, severity: CRITICAL}
+  - {id: DQ14, entity: order_items, field: seller_id, rule: foreign_key_sellers, severity: CRITICAL}
+  - {id: DQ15, entity: orders, field: customer_id, rule: foreign_key_customers, severity: CRITICAL}
+  - {id: DQ16, entity: fact_sales, fields: [product_key, customer_key, store_key, date_key], rule: foreign_key_membership_in_dimensions, severity: CRITICAL}
+  - {id: DQ17, entity: orders, field: order_purchase_timestamp, rule: valid_required_datetime, severity: CRITICAL}
+  - {id: DQ18, entity: orders, fields: [order_purchase_timestamp, order_delivered_customer_date], rule: delivered_date_not_before_purchase_when_both_present, severity: HIGH}
+  - {id: DQ19, entity: order_items, field: order_id, rule: foreign_key_orders, severity: CRITICAL}
+  - {id: DQ20, entity: payments, field: order_id, rule: foreign_key_orders, severity: CRITICAL}
+  - {id: DQ21, entity: reviews, field: order_id, rule: foreign_key_orders, severity: CRITICAL}
+  - {id: DQ22, entity: products, field: product_id, rule: unique_natural_key, severity: CRITICAL}
+  - {id: DQ23, entity: customers, field: customer_id, rule: unique_natural_key, severity: CRITICAL}
+  - {id: DQ24, entity: sellers, field: seller_id, rule: unique_natural_key, severity: CRITICAL}
+  - {id: DQ25, entity: category_translation, field: product_category_name, rule: unique_dimension_lookup_key, severity: CRITICAL}
+  - {id: DQ26, entity: fact_sales, fields: [order_id, order_item_id], rule: fact_grain_unique, severity: CRITICAL}
+  # --- P10 coverage extension: every entity has at least one rule; WARN = flag only, row kept ---
+  - {id: DQ27, entity: payments, fields: [order_id, payment_sequential], rule: unique_business_key, severity: CRITICAL}
+  - {id: DQ28, entity: payments, field: payment_type, rule: in_set [credit_card, boleto, voucher, debit_card, not_defined], severity: HIGH}
+  - {id: DQ29, entity: payments, field: payment_installments, rule: gte_1, severity: WARN}
+  - {id: DQ30, entity: reviews, fields: [review_id, order_id], rule: unique_business_key, severity: CRITICAL}
+  - {id: DQ31, entity: orders, field: order_status, rule: in_set [created, approved, invoiced, processing, shipped, delivered, canceled, unavailable], severity: HIGH}
+  - {id: DQ32, entity: orders, fields: [order_purchase_timestamp, order_delivered_carrier_date], rule: carrier_date_not_before_purchase_when_both_present, severity: WARN}
+  - {id: DQ33, entity: customers, field: customer_state, rule: valid_brazilian_uf, severity: HIGH}
+  - {id: DQ34, entity: sellers, field: seller_state, rule: valid_brazilian_uf, severity: HIGH}
+  - {id: DQ35, entity: products, fields: [product_weight_g, product_length_cm, product_height_cm, product_width_cm], rule: nonnegative_when_present, severity: HIGH}
+  - {id: DQ36, entity: geolocation, field: geolocation_zip_code_prefix, rule: not_null, severity: HIGH}
+  - {id: DQ37, entity: geolocation, fields: [geolocation_lat, geolocation_lng], rule: inside_brazil_bounding_box (lat -34..5.5, lng -74..-34), severity: WARN}
+  - {id: DQ38, entity: products, field: product_category_name, rule: optional_foreign_key_category_translation, severity: WARN}
+severity_semantics:
+  CRITICAL: rows quarantined (REJECTED); any failure blocks curated publication (last-known-good kept)
+  HIGH: rows quarantined (REJECTED); run status SUCCESS_WITH_WARNINGS
+  WARN: rows flagged (FLAGGED) in quarantine file but kept in the flow; monitored for drift

@@ -1,0 +1,24 @@
+{
+  "executed_at_utc": "20261127T221622Z",
+  "engine": "DuckDB 2.0.1",
+  "source": "local",
+  "location": "D:\\DEPI\\Data Engineering\\Final project\\DEPI-Cloud-Retail-Data-Engineering-Full\\data\\lake\\curated",
+  "table_row_counts": {
+    "fact_sales": 112650,
+    "dim_product": 32951,
+    "dim_customer": 99441,
+    "dim_store": 3095,
+    "dim_date": 774
+  },
+  "setup_seconds": 0.201,
+  "query_count": 14,
+  "queries_ok": 14,
+  "queries_within_sla": 14,
+  "sla_seconds": 10.0,
+  "pct_within_sla": 100.0,
+  "sla_target_pct": 90.0,
+  "sla_met": true,
+  "max_cold_seconds": 1.1015,
+  "median_cold_seconds": 0.0728,
+  "note": "Cold = first execution in the session (for azure: includes reading Parquet over HTTPS from ADLS)."
+}

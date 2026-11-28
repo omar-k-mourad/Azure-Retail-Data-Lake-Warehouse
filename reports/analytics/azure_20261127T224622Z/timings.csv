@@ -1,0 +1,15 @@
+query,status,error,rows,cold_seconds,warm_median_seconds,within_sla
+Q01_monthly_revenue_and_mom_growth,OK,,24,9.6645,3.176,True
+Q02_top_10_categories_by_revenue,OK,,10,4.4404,2.7577,True
+Q03_revenue_by_customer_state,OK,,27,7.3866,2.9324,True
+Q04_top_20_sellers_with_rank,OK,,20,3.2114,3.2987,True
+Q05_seller_revenue_concentration_pareto,OK,,10,2.6824,2.0669,True
+Q06_order_status_distribution,OK,,7,2.2775,2.3037,True
+Q07_freight_to_price_ratio_by_customer_state,OK,,27,3.2241,3.2251,True
+Q08_repeat_customer_rate,OK,,1,3.7411,3.222,True
+Q09_basket_size_and_average_order_value,OK,,1,2.7563,2.626,True
+Q10_revenue_by_weekday,OK,,7,3.3279,2.9618,True
+Q11_quarterly_revenue_by_top_5_categories,OK,,41,3.5867,3.5113,True
+Q12_cross_state_vs_same_state_sales,OK,,2,6.6265,2.9278,True
+Q13_price_band_distribution,OK,,5,4.3798,3.6526,True
+Q14_cumulative_revenue_running_total,OK,,614,2.7607,3.8048,True

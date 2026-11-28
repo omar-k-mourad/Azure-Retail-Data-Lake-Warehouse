@@ -1,0 +1,127 @@
+{
+  "executed_at_utc": "20261127T231829Z",
+  "mode": "admin",
+  "storage_account": "depiretaildata2026",
+  "tests": 13,
+  "passed": 13,
+  "failed": 0,
+  "rbac_inventory": [
+    {
+      "principal": "eui***",
+      "role": "User Access Administrator",
+      "scope": "/",
+      "type": "User"
+    },
+    {
+      "principal": "ma2***",
+      "role": "Owner",
+      "scope": "/subscriptions/a0dfb4b5-b3d9-479c-9ac2-c4a2bc57636d",
+      "type": "User"
+    },
+    {
+      "principal": "ma2***",
+      "role": "Storage Blob Data Reader",
+      "scope": "/subscriptions/a0dfb4b5-b3d9-479c-9ac2-c4a2bc57636d/resourceGroups/rg-depi-retail-dev/providers/Microsoft.Storage/storageAccounts/depiretaildata2026",
+      "type": "User"
+    },
+    {
+      "principal": "ma2***",
+      "role": "Storage Blob Data Contributor",
+      "scope": "/subscriptions/a0dfb4b5-b3d9-479c-9ac2-c4a2bc57636d/resourceGroups/rg-depi-retail-dev/providers/Microsoft.Storage/storageAccounts/depiretaildata2026",
+      "type": "User"
+    }
+  ],
+  "results": [
+    {
+      "test_id": "S1.1",
+      "test": "HTTPS-only traffic",
+      "expected": "true",
+      "actual": "True",
+      "result": "PASS"
+    },
+    {
+      "test_id": "S1.2",
+      "test": "Minimum TLS version",
+      "expected": "TLS1_2",
+      "actual": "TLS1_2",
+      "result": "PASS"
+    },
+    {
+      "test_id": "S1.3",
+      "test": "Anonymous blob access disabled",
+      "expected": "false",
+      "actual": "False",
+      "result": "PASS"
+    },
+    {
+      "test_id": "S1.4",
+      "test": "Hierarchical namespace (ADLS Gen2)",
+      "expected": "true",
+      "actual": "True",
+      "result": "PASS"
+    },
+    {
+      "test_id": "S2.1",
+      "test": "Anonymous read of curated blob",
+      "expected": "401/403/404/409",
+      "actual": "401",
+      "result": "PASS"
+    },
+    {
+      "test_id": "S2.2",
+      "test": "Anonymous list of curated",
+      "expected": "401/403/404/409",
+      "actual": "401",
+      "result": "PASS"
+    },
+    {
+      "test_id": "S3.1",
+      "test": "analyst SAS: list curated",
+      "expected": "200",
+      "actual": "200",
+      "result": "PASS"
+    },
+    {
+      "test_id": "S3.2",
+      "test": "analyst SAS: read curated blob",
+      "expected": "200/206",
+      "actual": "206",
+      "result": "PASS"
+    },
+    {
+      "test_id": "S3.3",
+      "test": "analyst SAS: write to curated",
+      "expected": "401/403 (denied)",
+      "actual": "403",
+      "result": "PASS"
+    },
+    {
+      "test_id": "S3.4",
+      "test": "analyst SAS: delete in curated",
+      "expected": "401/403 (denied)",
+      "actual": "403",
+      "result": "PASS"
+    },
+    {
+      "test_id": "S3.5",
+      "test": "analyst SAS: list raw",
+      "expected": "403 (denied)",
+      "actual": "403",
+      "result": "PASS"
+    },
+    {
+      "test_id": "S3.6",
+      "test": "analyst SAS: list processed",
+      "expected": "403 (denied)",
+      "actual": "403",
+      "result": "PASS"
+    },
+    {
+      "test_id": "S3.7",
+      "test": "analyst SAS: list audit",
+      "expected": "403 (denied)",
+      "actual": "403",
+      "result": "PASS"
+    }
+  ]
+}

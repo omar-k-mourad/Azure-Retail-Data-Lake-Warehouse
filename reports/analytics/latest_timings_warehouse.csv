@@ -1,0 +1,15 @@
+query,status,error,rows,cold_seconds,warm_median_seconds,within_sla,source,run
+Q01_monthly_revenue_and_mom_growth,OK,,24,0.6328,0.1528,True,warehouse,20261128T000003Z
+Q02_top_10_categories_by_revenue,OK,,10,0.1238,0.1281,True,warehouse,20261128T000003Z
+Q03_revenue_by_customer_state,OK,,27,0.2406,0.2188,True,warehouse,20261128T000003Z
+Q04_top_20_sellers_with_rank,OK,,20,0.1553,0.1337,True,warehouse,20261128T000003Z
+Q05_seller_revenue_concentration_pareto,OK,,10,0.1095,0.1016,True,warehouse,20261128T000003Z
+Q06_order_status_distribution,OK,,7,0.1517,0.1478,True,warehouse,20261128T000003Z
+Q07_freight_to_price_ratio_by_customer_state,OK,,27,0.1252,0.1228,True,warehouse,20261128T000003Z
+Q08_repeat_customer_rate,OK,,1,0.2307,0.2403,True,warehouse,20261128T000003Z
+Q09_basket_size_and_average_order_value,OK,,1,0.377,0.3662,True,warehouse,20261128T000003Z
+Q10_revenue_by_weekday,OK,,7,0.1762,0.1452,True,warehouse,20261128T000003Z
+Q11_quarterly_revenue_by_top_5_categories,OK,,41,0.1828,0.1348,True,warehouse,20261128T000003Z
+Q12_cross_state_vs_same_state_sales,OK,,2,0.1593,0.132,True,warehouse,20261128T000003Z
+Q13_price_band_distribution,OK,,5,0.2079,0.0977,True,warehouse,20261128T000003Z
+Q14_cumulative_revenue_running_total,OK,,614,0.1032,0.0973,True,warehouse,20261128T000003Z

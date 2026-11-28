@@ -1,0 +1,1238 @@
+<title>DEPI Retail Project Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: sticky section index on the left (wide screens), one reading column of prose with wide tables scrolling in place. */
+:root {
+  --bg: #f6f8f9; --surface: #ffffff; --band: #eef3f5; --fg: #17232b; --muted: #5b6b75; --line: #c9d4da;
+  --accent: #0a6e8a; --accent-tint: #e1f0f5; --code-bg: #eaf0f3;
+  --ok: #1d7a46; --ok-bg: #e2f3e9; --part: #8a5a00; --part-bg: #fbf0d9; --no: #b3261e; --no-bg: #fbe5e3; --todo: #55636c; --todo-bg: #e9edf0;
+  --f-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f171c; --surface: #152129; --band: #1a2830; --fg: #dde6eb; --muted: #93a4ae; --line: #33454f;
+  --accent: #5cc0dc; --accent-tint: #173440; --code-bg: #1c2a32;
+  --ok: #6fd39a; --ok-bg: #173527; --part: #f0c060; --part-bg: #3a2e14; --no: #ff8f86; --no-bg: #3f1d1b; --todo: #a9b6bd; --todo-bg: #24323a;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0f171c; --surface: #152129; --band: #1a2830; --fg: #dde6eb; --muted: #93a4ae; --line: #33454f;
+  --accent: #5cc0dc; --accent-tint: #173440; --code-bg: #1c2a32;
+  --ok: #6fd39a; --ok-bg: #173527; --part: #f0c060; --part-bg: #3a2e14; --no: #ff8f86; --no-bg: #3f1d1b; --todo: #a9b6bd; --todo-bg: #24323a;
+  color-scheme: dark; }
+
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--f-body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 40px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 48px; }
+header.top { grid-column: 1 / -1; display: grid; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 24px; }
+.eyebrow { font: 500 12px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font: 700 clamp(28px, 4vw, 40px)/1.1 var(--f-display); margin: 0; text-wrap: balance; letter-spacing: -.01em; }
+.meta { color: var(--muted); margin: 0; max-width: 72ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.facts span { font: 500 12.5px/1 var(--f-mono); padding: 7px 10px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.facts span b { color: var(--accent); font-weight: 500; }
+
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; }
+nav.toc p { font: 500 11px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+nav.toc a { display: flex; gap: 10px; padding: 6px 8px; border-radius: 4px; color: var(--fg); text-decoration: none; font-size: 14px; line-height: 1.35; }
+nav.toc a:hover, nav.toc a:focus-visible { background: var(--accent-tint); }
+nav.toc .n { font: 500 12px/1.6 var(--f-mono); color: var(--accent); min-width: 14px; }
+
+main { min-width: 0; }
+section { padding-top: 8px; margin-bottom: 56px; scroll-margin-top: 24px; }
+section > *:not(.scroll):not(figure):not(pre) { max-width: 74ch; }
+h2 { font: 600 26px/1.2 var(--f-display); margin: 0 0 16px; display: flex; gap: 14px; align-items: baseline; text-wrap: balance; }
+h2 .n { font: 500 14px/1 var(--f-mono); color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; padding: 5px 7px; transform: translateY(-3px); }
+h3 { font: 600 17px/1.3 var(--f-display); margin: 32px 0 10px; }
+p, li { margin: 0 0 12px; }
+ul, ol { padding-left: 22px; }
+li > ul { margin-top: 6px; }
+strong { font-weight: 600; }
+a { color: var(--accent); }
+code { font: 13px/1.4 var(--f-mono); background: var(--code-bg); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; overflow-x: auto; margin: 0 0 16px; }
+pre code { background: none; padding: 0; font-size: 12.5px; line-height: 1.6; white-space: pre; overflow-wrap: normal; }
+
+.scroll { overflow-x: auto; margin: 0 0 18px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; line-height: 1.45; }
+th { text-align: left; font: 600 12px/1.3 var(--f-body); letter-spacing: .03em; text-transform: uppercase; color: var(--muted); background: var(--band); }
+th, td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.id { white-space: nowrap; font-variant-numeric: tabular-nums; }
+td { min-width: 9ch; }
+.chip { display: inline-block; font: 600 11.5px/1 var(--f-body); padding: 4px 7px; border-radius: 999px; margin-right: 4px; white-space: nowrap; }
+.chip.ok { color: var(--ok); background: var(--ok-bg); }
+.chip.part { color: var(--part); background: var(--part-bg); }
+.chip.no { color: var(--no); background: var(--no-bg); }
+.chip.todo { color: var(--todo); background: var(--todo-bg); }
+
+figure.diagram { margin: 8px 0 22px; }
+figure.diagram .scroll { padding: 12px; }
+figure.diagram svg { display: block; width: 100%; min-width: 620px; height: auto; font-family: var(--f-body); }
+.d-h { font-size: 13px; font-weight: 600; fill: var(--fg); }
+.d-t { font-size: 11.5px; fill: var(--fg); }
+.d-warn { font-size: 11.5px; font-weight: 600; fill: var(--no); }
+.d-cap { font-size: 11.5px; fill: var(--muted); }
+figcaption { font-size: 13px; color: var(--muted); max-width: 74ch; }
+
+footer { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); font-size: 13px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 860px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block: 24px 60px; }
+  nav.toc { position: static; border: 1px solid var(--line); border-radius: 6px; padding: 14px; background: var(--surface); }
+  nav.toc ol { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">DEPI Data Engineering · Final project</div>
+    <h1>DEPI Cloud Retail Data Platform: Project Guide</h1>
+    <p class="meta">Updated 28 Nov 2026, evening. Written against the Phase 1 Documentation v1.1 (FR, NFR, K, R and US IDs refer to it). Implementation due 30 Nov, final delivery 4 Dec 2026.</p>
+    <div class="facts">
+      <span><b>13/16</b> Must FRs met</span>
+      <span><b>3/3</b> Data Factory runs</span>
+      <span><b>112,650</b> fact rows</span>
+      <span><b>13,591,643.70</b> BRL total sales, reconciled</span>
+      <span><b>~80 %</b> overall</span>
+    </div>
+  </header>
+  <nav class="toc" aria-label="Sections">
+    <p>Sections</p>
+    <ol>
+<li><a href="#summary"><span class="n">1</span>Summary</a></li>
+<li><a href="#requirements-scorecard"><span class="n">2</span>Requirements scorecard</a></li>
+<li><a href="#architecture-how-everything-connects"><span class="n">3</span>Architecture: how everything connects</a></li>
+<li><a href="#decisions-and-why"><span class="n">4</span>Decisions and why</a></li>
+<li><a href="#changes-and-why"><span class="n">5</span>Changes and why</a></li>
+<li><a href="#deviations-from-the-phase-1-plan"><span class="n">6</span>Deviations from the Phase 1 plan</a></li>
+<li><a href="#what-was-really-achieved"><span class="n">7</span>What was really achieved</a></li>
+<li><a href="#how-to-try-the-project"><span class="n">8</span>How to try the project</a></li>
+<li><a href="#cost-and-remaining-work"><span class="n">9</span>Cost and remaining work</a></li>
+    </ol>
+  </nav>
+  <main>
+<section id="summary"><h2><span class="n">1</span>Summary</h2>
+<p>The data platform works end to end on Azure. Data Factory now loads the warehouse automatically: 3 consecutive successful runs and a handled-failure demo on 28 Nov. The Synapse services named in the Phase 1 plan are blocked by the Azure for Students subscription, so the team replaced them with documented substitutes. The one technical gap left is Spark reading the lake.</p>
+<p>This guide explains the project against the <strong>Phase 1 Documentation (v1.1, 17 Oct 2026)</strong>: what was built, every decision and change, how the parts connect, what is really proven, and how to run it yourself. Requirement IDs (FR-xx, NFR-xx, Kx, Rx, US-xx) refer to that document.</p>
+<p><strong>What the project is.</strong> A small Azure data platform for the Olist Brazilian e-commerce dataset (9 CSV files, 112,650 order-item rows). Raw files land in Azure Data Lake Storage Gen2. They are cleaned into a processed zone and modelled into a star schema (Fact Sales plus Dim Product, Customer, Store, Date) in a curated zone. Data-quality checks, security controls, monitoring and analytical SQL sit around them.</p>
+<p><strong>Where it stands on 28 Nov 2026, evening</strong> (implementation due 30 Nov, final delivery 4 Dec). Estimated progress: about 80 % overall, about 90 % of the implementation.</p>
+<ul>
+<li><strong>Proven in Azure:</strong> storage zones, raw files unchanged, star schema validated from Azure (18/18 checks), 3 consecutive end-to-end cloud runs, 14 analytical queries all under 10 s, security tests 13/13, failure alerting.</li>
+<li><strong>Added on 28 Nov within a 50 USD cap:</strong> an Azure SQL warehouse (loaded and reconciled, 11/11), Azure Data Factory (<strong>3/3 successful runs plus a handled-failure demo</strong>) and Azure Databricks (notebooks ready for serverless; reading the lake is still blocked, Section 9).</li>
+<li><strong>Blocked by the subscription:</strong> Synapse workspace, Serverless SQL, Spark pools, Synapse Pipelines and the dedicated SQL pool. The subscription allows only 5 regions, and Synapse is refused in both regions that offer it (Section 6).</li>
+</ul>
+</section>
+<section id="requirements-scorecard"><h2><span class="n">2</span>Requirements scorecard</h2>
+<p>13 of the 16 Must functional requirements are met, 3 are partly met, and none are unmet. Data Factory's successful runs moved FR-12 and FR-13 to met on 28 Nov, and the repository clean-up (new READMEs and architecture diagram) moved FR-16. Getting Spark to read the lake would move FR-05, FR-17 and FR-18.</p>
+<h3>Functional requirements</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement (short)</th>
+<th>Status</th>
+<th>Evidence or what is missing</th>
+</tr>
+</thead>
+<tbody>
+<tr><td class="id">FR-01</td>
+<td>Upload raw files to ADLS</td>
+<td><span class="chip ok">Met</span></td>
+<td>9 CSVs in <code>raw</code>, SHA256-verified</td>
+</tr>
+<tr><td class="id">FR-02</td>
+<td>Raw, processed, curated zones</td>
+<td><span class="chip ok">Met</span></td>
+<td>4 containers incl. <code>audit</code>; layout in Section 3</td>
+</tr>
+<tr><td class="id">FR-03</td>
+<td>Raw kept unchanged</td>
+<td><span class="chip ok">Met</span></td>
+<td>No pipeline writes to <code>raw</code>; Spark and the Data Factory identity have read-only roles there</td>
+</tr>
+<tr><td class="id">FR-04</td>
+<td>SQL over lake files</td>
+<td><span class="chip part">Partly</span></td>
+<td>DuckDB queries curated Parquet in ADLS directly; raw-file exploration script (US-04) still to add</td>
+</tr>
+<tr><td class="id">FR-05</td>
+<td>PySpark cleaning notebooks</td>
+<td><span class="chip part">Partly</span></td>
+<td>NB_01–NB_03 written, imported and serverless-ready; cannot read the lake yet (Section 9)</td>
+</tr>
+<tr><td class="id">FR-06</td>
+<td>Parquet in processed and curated</td>
+<td><span class="chip ok">Met</span></td>
+<td>9 processed and 5 curated Parquet files</td>
+</tr>
+<tr><td class="id">FR-07</td>
+<td>Star schema with surrogate keys</td>
+<td><span class="chip ok">Met</span></td>
+<td>5 tables; unique keys; 0 orphans (18/18 Azure checks)</td>
+</tr>
+<tr><td class="id">FR-08</td>
+<td>Generated Dim Date</td>
+<td><span class="chip ok">Met</span></td>
+<td>774 days; every fact date resolves</td>
+</tr>
+<tr><td class="id">FR-09</td>
+<td>External tables or views</td>
+<td><span class="chip ok">Met</span></td>
+<td>4 <code>rpt</code> views in Azure SQL, all return rows</td>
+</tr>
+<tr><td class="id">FR-10</td>
+<td>Load curated into a warehouse</td>
+<td><span class="chip ok">Met</span></td>
+<td>Azure SQL; row counts and total sales equal curated (11/11 checks)</td>
+</tr>
+<tr><td class="id">FR-11</td>
+<td>Data-quality checks, logs, quarantine</td>
+<td><span class="chip ok">Met</span></td>
+<td>38 rules; results, history and quarantine kept per run</td>
+</tr>
+<tr><td class="id">FR-12</td>
+<td>Orchestrated pipeline</td>
+<td><span class="chip ok">Met</span></td>
+<td>Data Factory <code>PL_Retail_EndToEnd</code>: 3/3 consecutive successful runs on 28 Nov (110–121 s each); local orchestrator: 3/3 cloud runs</td>
+</tr>
+<tr><td class="id">FR-13</td>
+<td>Monitoring, visible handled failure</td>
+<td><span class="chip ok">Met</span></td>
+<td>Data Factory Monitor shows the 3 successes and a deliberate failure that retried, wrote an alert and ended as Failed; <code>dw.LoadAudit</code> logs every load</td>
+</tr>
+<tr><td class="id">FR-14</td>
+<td>Role-based access</td>
+<td><span class="chip part">Partly</span></td>
+<td>13/13 storage tests; SQL <code>analyst_reader</code> role exists; test with a second account pending</td>
+</tr>
+<tr><td class="id">FR-15</td>
+<td>At least 10 queries</td>
+<td><span class="chip ok">Met</span></td>
+<td>14 queries with results, identical on two engines</td>
+</tr>
+<tr><td class="id">FR-16</td>
+<td>Diagram, folder docs, README</td>
+<td><span class="chip ok">Met</span></td>
+<td>Diagram in Section 3 and <code>docs/architecture.drawio</code>; README in every folder; docs index</td>
+</tr>
+<tr><td class="id">FR-17 (S)</td>
+<td>Partitioned fact</td>
+<td><span class="chip part">Partly</span></td>
+<td>Implemented in NB_02 (year, month); runs once Spark can read the lake</td>
+</tr>
+<tr><td class="id">FR-18 (C)</td>
+<td>Delta Lake + optimisation</td>
+<td><span class="chip part">Partly</span></td>
+<td>Delta + Z-order implemented in NB_02; same dependency</td>
+</tr>
+<tr><td class="id">FR-19 (C)</td>
+<td>Dashboard</td>
+<td><span class="chip todo">Not started</span></td>
+<td>Optional</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Non-functional requirements and KPIs</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Target</th>
+<th>Status</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr><td class="id">NFR-01, K6</td>
+<td>90 % of queries under 10 s on the warehouse</td>
+<td><span class="chip ok">Met</span></td>
+<td>14/14 under 0.65 s on Azure SQL</td>
+</tr>
+<tr><td class="id">NFR-02</td>
+<td>At least 100,000 fact rows</td>
+<td><span class="chip ok">Met</span></td>
+<td>112,650</td>
+</tr>
+<tr><td class="id">NFR-03</td>
+<td>RBAC, encryption, no secrets</td>
+<td><span class="chip ok">Met</span></td>
+<td>HTTPS-only, TLS 1.2, Entra-only SQL, no keys in code. The SQL server accepts connections from Azure services (team decision, Section 4)</td>
+</tr>
+<tr><td class="id">NFR-04, K1</td>
+<td>Safe reruns; 3 consecutive runs</td>
+<td><span class="chip ok">Met</span></td>
+<td>Idempotent skip, atomic publish; 3/3 consecutive runs both with the local orchestrator and in Data Factory</td>
+</tr>
+<tr><td class="id">NFR-05</td>
+<td>README usable by a teammate</td>
+<td><span class="chip part">Partly</span></td>
+<td>Section 8; needs a teammate walk-through (US-09)</td>
+</tr>
+<tr><td class="id">NFR-06</td>
+<td>Code in Git, reviewed PRs</td>
+<td><span class="chip no">Not met</span></td>
+<td>The folder is not a Git repository yet</td>
+</tr>
+<tr><td class="id">NFR-07, K10</td>
+<td>Within budget</td>
+<td><span class="chip ok">Met</span></td>
+<td>Estimated under 3 USD; 50 USD alarms</td>
+</tr>
+<tr><td class="id">NFR-08</td>
+<td>Every run and DQ result logged</td>
+<td><span class="chip ok">Met</span></td>
+<td>Run history, rule history, drift, quarantine, Data Factory Monitor, <code>dw.LoadAudit</code></td>
+</tr>
+<tr><td class="id">NFR-09</td>
+<td>Editable document sources</td>
+<td><span class="chip ok">Met</span></td>
+<td>Markdown, SQL, JSON, draw.io in the repo</td>
+</tr>
+<tr><td class="id">K3</td>
+<td>Integrity: 0 orphans, unique keys</td>
+<td><span class="chip ok">Met</span></td>
+<td>18/18 Azure checks; FK enforced in SQL</td>
+</tr>
+<tr><td class="id">K4</td>
+<td>Row counts and total sales reconcile</td>
+<td><span class="chip ok">Met</span></td>
+<td>Raw = processed = curated = warehouse; total sales 13,591,643.70 everywhere</td>
+</tr>
+<tr><td class="id">K5</td>
+<td>At least 10 rules; 0 % null keys</td>
+<td><span class="chip ok">Met</span></td>
+<td>38 rules; 0 null keys</td>
+</tr>
+<tr><td class="id">K7</td>
+<td>10+ business questions answered</td>
+<td><span class="chip ok">Met</span></td>
+<td>14 queries; US-01 to US-03 views</td>
+</tr>
+<tr><td class="id">K8</td>
+<td>Read-only role reads curated, cannot write or read raw</td>
+<td><span class="chip part">Partly</span></td>
+<td>Proven with a read-only credential; second-account test pending</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Brief deliverables (K2)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Deliverable</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Azure architecture diagram</td>
+<td><span class="chip ok">Met</span> (Section 3)</td>
+</tr>
+<tr>
+<td>ADLS folder structure</td>
+<td><span class="chip ok">Met</span>; portal screenshot still to capture</td>
+</tr>
+<tr>
+<td>Dimensional model</td>
+<td><span class="chip ok">Met</span> (<code>docs/STAR_SCHEMA.mmd</code>, <code>docs/DATA_DICTIONARY.md</code>)</td>
+</tr>
+<tr>
+<td>PySpark notebooks</td>
+<td><span class="chip part">Partly</span>: written and serverless-ready, not yet run on the data</td>
+</tr>
+<tr><td class="id">SQL scripts</td>
+<td><span class="chip ok">Met</span> (<code>sql/09</code>–<code>sql/11</code> run in Azure; the Synapse scripts are kept in <code>archive/synapse_design/sql</code>)</td>
+</tr>
+<tr>
+<td>Data-quality validation</td>
+<td><span class="chip ok">Met</span></td>
+</tr>
+<tr>
+<td>Sample analytical queries</td>
+<td><span class="chip ok">Met</span></td>
+</tr>
+<tr>
+<td>Pipeline screenshots</td>
+<td><span class="chip part">Ready to capture</span>: Data Factory Monitor now holds 3 successful runs and the failure demo</td>
+</tr>
+<tr>
+<td>Technical README</td>
+<td><span class="chip ok">Met</span> (<code>README.md</code> + Section 8)</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section id="architecture-how-everything-connects"><h2><span class="n">3</span>Architecture: how everything connects</h2>
+<p>Data moves one way, raw to processed to curated, and every step leaves evidence in the audit zone.</p>
+<figure class="diagram"><div class="scroll"><svg viewBox="0 0 760 612" role="img" aria-label="Raw files reach analysts through four lake zones, Data Factory and a warehouse">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+<rect x="24" y="24" width="220" height="40" rx="8" fill="var(--surface)" stroke="var(--line)" stroke-width="1.25"/>
+<text x="36" y="46" class="d-h">Olist archive, 9 CSV files</text>
+<g fill="none" stroke="var(--muted)" stroke-width="1.25">
+<path d="M116 64V120" marker-end="url(#ar)"/><path d="M196 166H212" marker-end="url(#ar)"/><path d="M372 166H388" marker-end="url(#ar)"/>
+<path d="M380 228V292" marker-start="url(#ar)" marker-end="url(#ar)" stroke-dasharray="5 4"/><path d="M616 292V228" marker-end="url(#ar)"/>
+<path d="M144 388V428" marker-end="url(#ar)"/><path d="M252 476H272" marker-end="url(#ar)"/><path d="M488 476H508" marker-end="url(#ar)"/>
+<path d="M252 340H272" marker-end="url(#ar)" stroke-dasharray="5 4"/></g>
+<rect x="24" y="88" width="712" height="140" rx="8" fill="var(--band)" stroke="var(--line)" stroke-width="1.25"/>
+<text x="724" y="108" text-anchor="end" class="d-cap">ADLS Gen2 · depiretaildata2026 · UAE North</text>
+<rect x="36" y="120" width="160" height="92" rx="8" fill="var(--surface)" stroke="var(--line)" stroke-width="1.25"/>
+<text x="48" y="142" class="d-h">RAW</text>
+<text x="48" y="162" class="d-t">Original CSVs</text>
+<text x="48" y="178" class="d-t">SHA256-verified</text>
+<text x="48" y="194" class="d-t">compute read-only</text>
+<rect x="212" y="120" width="160" height="92" rx="8" fill="var(--surface)" stroke="var(--line)" stroke-width="1.25"/>
+<text x="224" y="142" class="d-h">PROCESSED</text>
+<text x="224" y="162" class="d-t">Cleaned and typed</text>
+<text x="224" y="178" class="d-t">Parquet + Delta</text>
+<text x="224" y="194" class="d-t">9 entities</text>
+<rect x="388" y="120" width="160" height="92" rx="8" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="2"/>
+<text x="400" y="142" class="d-h">CURATED</text>
+<text x="400" y="162" class="d-t">Star schema</text>
+<text x="400" y="178" class="d-t">Parquet + Delta</text>
+<text x="400" y="194" class="d-t">fact partitioned</text>
+<rect x="564" y="120" width="160" height="92" rx="8" fill="var(--surface)" stroke="var(--line)" stroke-width="1.25"/>
+<text x="576" y="142" class="d-h">AUDIT</text>
+<text x="576" y="162" class="d-t">Run and DQ history</text>
+<text x="576" y="178" class="d-t">Quarantine, drift</text>
+<text x="576" y="194" class="d-t">Failure alerts</text>
+<text x="388" y="262" class="d-cap">Spark: reads raw, writes zones (blocked)</text>
+<text x="624" y="262" class="d-cap">uploads curated</text>
+<rect x="36" y="292" width="216" height="96" rx="8" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="2"/>
+<text x="48" y="314" class="d-h">Azure Data Factory</text>
+<text x="48" y="334" class="d-t">Copies curated into SQL</text>
+<text x="48" y="350" class="d-t">Atomic swap + load log</text>
+<text x="48" y="366" class="d-t">3/3 runs · alert on failure</text>
+<rect x="272" y="292" width="216" height="96" rx="8" fill="var(--surface)" stroke="var(--line)" stroke-width="1.25"/>
+<text x="284" y="314" class="d-h">Azure Databricks (PySpark)</text>
+<text x="284" y="334" class="d-t">NB_01 to NB_03, serverless</text>
+<text x="284" y="350" class="d-t">Optional first ADF step</text>
+<text x="284" y="366" class="d-warn">Lake access blocked</text>
+<rect x="508" y="292" width="216" height="96" rx="8" fill="var(--surface)" stroke="var(--line)" stroke-width="1.25"/>
+<text x="520" y="314" class="d-h">Python reference pipeline</text>
+<text x="520" y="334" class="d-t">Same 38 rules and model</text>
+<text x="520" y="350" class="d-t">24 tests · builds curated</text>
+<text x="520" y="366" class="d-t">MD5-checked upload</text>
+<text x="152" y="412" class="d-cap">copy, then atomic swap</text>
+<rect x="36" y="428" width="216" height="96" rx="8" fill="var(--surface)" stroke="var(--line)" stroke-width="1.25"/>
+<text x="48" y="450" class="d-h">Azure SQL warehouse</text>
+<text x="48" y="470" class="d-t">dw star schema, FK enforced</text>
+<text x="48" y="486" class="d-t">rpt: 4 business views</text>
+<text x="48" y="502" class="d-t">Serverless, auto-pause</text>
+<rect x="272" y="428" width="216" height="96" rx="8" fill="var(--surface)" stroke="var(--line)" stroke-width="1.25"/>
+<text x="284" y="450" class="d-h">Analytics</text>
+<text x="284" y="470" class="d-t">14 queries, all under 10 s</text>
+<text x="284" y="486" class="d-t">T-SQL on the warehouse</text>
+<text x="284" y="502" class="d-t">DuckDB over ADLS</text>
+<rect x="508" y="428" width="216" height="96" rx="8" fill="var(--surface)" stroke="var(--line)" stroke-width="1.25"/>
+<text x="520" y="450" class="d-h">Analysts</text>
+<text x="520" y="470" class="d-t">Read curated and rpt only</text>
+<text x="520" y="486" class="d-t">Writes and raw denied</text>
+<text x="520" y="502" class="d-t">13/13 security tests</text>
+<rect x="24" y="548" width="712" height="40" rx="8" fill="var(--band)" stroke="var(--line)" stroke-width="1.25"/>
+<text x="380" y="572" text-anchor="middle" class="d-t">Entra ID sign-in only · least-privilege roles per zone · 50 USD budget alarms · run history and drift alerts</text>
+</svg></div><figcaption>Architecture as deployed on 28 Nov 2026. Highlighted: the curated zone and the Data Factory load, both proven. Dashed: the Spark path, built but not yet able to read the lake.</figcaption></figure>
+
+<p>The raw zone is written once and is read-only for all compute. Two implementations (Spark in Databricks and the Python reference) apply the same rules and model, and NB_03 proves they produce the same star schema. Today the Python reference produces the curated zone, because Spark cannot read the lake yet. Data Factory copies the curated Parquet into the warehouse staging tables and swaps them into the star schema in one transaction. Its optional first step runs the Spark notebooks; it stays off until Spark can read the lake.</p>
+<h3>One end-to-end run, step by step</h3>
+<ol>
+<li><strong>Raw to processed.</strong> NB_01 reads the 9 CSVs from <code>raw</code>, trims and types every column, and writes one Delta table per entity to <code>processed</code>. Raw and processed row counts must match. (Currently done by the Python reference pipeline.)</li>
+<li><strong>Quality gate.</strong> NB_02 runs the 38 rules in order. CRITICAL and HIGH failures move rows to quarantine; WARN rows are flagged and kept. Any CRITICAL failure stops the run before anything is published.</li>
+<li><strong>Star schema.</strong> NB_02 builds the four dimensions with stable surrogate keys and Fact Sales at order-item grain, then writes them to <code>curated</code> (fact partitioned by year and month, Z-ordered).</li>
+<li><strong>Validate.</strong> NB_03 checks keys, grain, orphans and reconciliation, and compares the Spark tables with the reference Parquet row by row.</li>
+<li><strong>Load the warehouse.</strong> Data Factory copies the five curated tables into <code>stg.*</code> in parallel and calls <code>dw.usp_swap_from_staging</code>. The procedure converts types, checks every date against its date key, replaces <code>dw.*</code> in one transaction and logs the load in <code>dw.LoadAudit</code>.</li>
+<li><strong>Record.</strong> Success writes a run record to <code>audit/adf/runs</code>; any failure writes an alert to <code>audit/alerts</code> and ends the run as Failed with code <code>DEPI-PIPELINE-FAILED</code>. The warehouse keeps the last good load.</li>
+</ol>
+<h3>Azure resources</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Resource</th>
+<th>Name</th>
+<th>Region</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Storage account (ADLS Gen2)</td>
+<td><code>depiretaildata2026</code></td>
+<td>UAE North</td>
+<td>Lake zones <code>raw</code>, <code>processed</code>, <code>curated</code>, <code>audit</code></td>
+</tr>
+<tr>
+<td>Databricks workspace (Premium)</td>
+<td><code>dbw-depi-retail</code></td>
+<td>UAE North</td>
+<td>PySpark notebooks, serverless compute</td>
+</tr>
+<tr>
+<td>Databricks access connector</td>
+<td><code>dbac-depi-retail</code></td>
+<td>UAE North</td>
+<td>Identity Spark will use for the lake: read-only on <code>raw</code>, write on the other zones</td>
+</tr>
+<tr><td class="id">Data Factory</td>
+<td><code>adf-depi-retail-2026</code></td>
+<td>UAE North</td>
+<td>Pipeline <code>PL_Retail_EndToEnd</code>, Monitor history</td>
+</tr>
+<tr>
+<td>SQL server (Entra ID only)</td>
+<td><code>sql-depi-retail-2026</code></td>
+<td>Spain Central</td>
+<td>Hosts the warehouse database; accepts Azure services and the team's IPs</td>
+</tr>
+<tr>
+<td>SQL database (serverless)</td>
+<td><code>sqldb-depi-retail</code></td>
+<td>Spain Central</td>
+<td>Warehouse: <code>dw</code>, <code>rpt</code>, <code>stg</code> schemas</td>
+</tr>
+<tr><td class="id">Budget alarms</td>
+<td>resource group and subscription</td>
+<td>n/a</td>
+<td>Email at 10/50/80/100 % of 50 USD</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section id="decisions-and-why"><h2><span class="n">4</span>Decisions and why</h2>
+<p>Every decision below was chosen to satisfy a Phase 1 requirement within a 100 USD student credit, using only verifiable evidence.</p>
+<h3>Data and model</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Why</th>
+<th>Phase 1 link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Olist Brazilian e-commerce dataset</td>
+<td>Real multi-table retail data, 112,650 order items (above the 100,000 target), already split into customers, products, sellers and orders</td>
+<td>WP-03, NFR-02, R3</td>
+</tr>
+<tr>
+<td>Fact Sales grain = one row per <code>order_id + order_item_id</code></td>
+<td>It is the finest grain the source has; every measure (price, freight) lives at this level</td>
+<td>FR-07</td>
+</tr>
+<tr>
+<td>Dim Store represents a <strong>seller</strong></td>
+<td>Olist has no physical stores; sellers are the closest business entity. State this limitation in the presentation</td>
+<td>FR-07, R3</td>
+</tr>
+<tr>
+<td>Payments are not joined to the fact</td>
+<td>One order can have several items and several payments; joining would multiply revenue. Payments are compared at order level in a diagnostic report instead</td>
+<td>K4</td>
+</tr>
+<tr>
+<td><code>sales_amount</code> = item price; freight kept separate</td>
+<td>Avoids mixing product revenue with shipping cost</td>
+<td>US-01</td>
+</tr>
+<tr>
+<td>Dim Date generated over the purchase-date range (774 days)</td>
+<td>Every fact date must resolve to a calendar row</td>
+<td>FR-08</td>
+</tr>
+<tr>
+<td>Surrogate keys are <strong>stable across runs</strong></td>
+<td>A natural key keeps the same surrogate key forever; new members get max + 1. Reloads never re-point existing facts</td>
+<td>NFR-04, Section 2.6 (incremental loads)</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Quality and reliability</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Why</th>
+<th>Phase 1 link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Three severities: CRITICAL, HIGH, WARN</td>
+<td>CRITICAL blocks publishing; HIGH quarantines rows; WARN flags suspicious rows without deleting real sales</td>
+<td>FR-11, UC-04</td>
+</tr>
+<tr>
+<td>Fail closed: any CRITICAL failure publishes nothing</td>
+<td>Bad data must never reach curated or the warehouse; the last good version stays in place</td>
+<td>US-07, UC-01</td>
+</tr>
+<tr>
+<td>Rules run in sequence, keep-first duplicates</td>
+<td>Each rejected row has one clear first-failure reason, and results are deterministic</td>
+<td>FR-11</td>
+</tr>
+<tr>
+<td>Atomic publish (staging, then swap) in the lake and the warehouse</td>
+<td>A crash mid-write can never leave half a star schema</td>
+<td>NFR-04</td>
+</tr>
+<tr>
+<td>Warehouse staging tables use loose types; the swap procedure converts them</td>
+<td>Data Factory and the Python loader send different type shapes. Converting in one place, inside the transaction, means a bad value rolls the whole load back</td>
+<td>FR-10, NFR-04</td>
+</tr>
+<tr>
+<td>Skip a run when the source archive is unchanged</td>
+<td>Reruns are idempotent and cheap</td>
+<td>NFR-04, UC-01</td>
+</tr>
+<tr>
+<td>Reconcile every layer by re-reading written files</td>
+<td>Proves rows are conserved from raw to warehouse instead of trusting in-memory counts</td>
+<td>K4, FR-11</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Platform, cost and security</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Why</th>
+<th>Phase 1 link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Separate containers <code>raw</code>, <code>processed</code>, <code>curated</code>, <code>audit</code></td>
+<td>Permissions can be set per zone; raw stays read-only for compute</td>
+<td>FR-02, FR-03, FR-14</td>
+</tr>
+<tr>
+<td>Entra ID everywhere, no keys or passwords</td>
+<td>Storage, SQL and Databricks all use signed-in or managed identities. The SQL server is Entra-only</td>
+<td>NFR-03, R7</td>
+</tr>
+<tr>
+<td>Substitute services for Synapse</td>
+<td>Synapse is refused by the subscription (Section 6); the substitutes are the closest Azure services that are allowed</td>
+<td>R1 contingency</td>
+</tr>
+<tr>
+<td>Serverless Azure SQL with 15-minute auto-pause</td>
+<td>The free SQL offer is not available in any allowed region; serverless bills only while queries run</td>
+<td>FR-10, NFR-07, R2</td>
+</tr>
+<tr>
+<td>SQL server accepts connections from Azure services</td>
+<td>Data Factory runs from changing Azure IP addresses. The team chose this simple setting over a private network (extra cost) or routing through a laptop. Sign-in stays Entra-only and only the Data Factory identity and the team have database users</td>
+<td>FR-12, NFR-03</td>
+</tr>
+<tr>
+<td>Databricks with the NAT gateway option off</td>
+<td>Avoids an always-on NAT gateway (about 1 USD/day even when idle)</td>
+<td>NFR-07, R2</td>
+</tr>
+<tr>
+<td>Serverless Spark instead of a cluster</td>
+<td>UAE North offers this subscription no general-purpose VM sizes, so classic clusters cannot start. Serverless also starts in seconds and bills per use</td>
+<td>NFR-07, R1</td>
+</tr>
+<tr>
+<td>Budget alarms at 50 USD (resource group and subscription)</td>
+<td>Email alerts at 10/50/80/100 % catch anything left running</td>
+<td>K10, R2</td>
+</tr>
+<tr>
+<td>Temporary rights are always reverted</td>
+<td>When the Spark bootstrap attempt failed, Data Factory's Databricks rights were restored to what they were before, rather than left wider than needed</td>
+<td>NFR-03, R7</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section id="changes-and-why"><h2><span class="n">5</span>Changes and why</h2>
+<p>The 26 Nov baseline (18/18 Azure checks, 12 tests, 26 rules) was kept, and 30 changes were made on 27–28 Nov to fix defects and close Phase 1 gaps. Newest first.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Change</th>
+<th>Problem it fixed or gap it closed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>28 Nov (evening)</td>
+<td>Repository cleaned: Synapse design and superseded documents moved to <code>archive/</code>; broken copied environment and caches removed; README in every folder; new architecture diagram; <code>upload_raw.ps1</code> fixed to the real raw layout</td>
+<td>Reviewers and teammates could not tell live code from abandoned design, and several documents described an earlier stage (FR-16, NFR-05)</td>
+</tr>
+<tr>
+<td>28 Nov (evening)</td>
+<td>Spark bootstrap attempt: Data Factory made a temporary Databricks admin to register the lake identity, then reverted</td>
+<td>Databricks refuses the team lead's account for this step. The attempt failed ("Management API token must be provided for service principal admin user login") and all rights were restored (FR-05)</td>
+</tr>
+<tr>
+<td>28 Nov (evening)</td>
+<td>Bootstrap pipeline also locks the credential to this workspace and hands it to the workspace admins group</td>
+<td>The university's Databricks catalog is shared; the credential must not be usable from other students' workspaces</td>
+</tr>
+<tr>
+<td>28 Nov (evening)</td>
+<td>NB_02 no longer caches DataFrames; <code>scripts/run_databricks_job.py</code> runs on serverless by default</td>
+<td>Serverless Spark does not support caching, and classic clusters cannot start in UAE North</td>
+</tr>
+<tr><td class="id">28 Nov</td>
+<td>Warehouse staging stores the date as a raw number; the swap procedure converts it and checks it against the date key</td>
+<td>Data Factory reads the Parquet date as nanoseconds since 1970 and could not insert it into a date column, so the first runs failed</td>
+</tr>
+<tr><td class="id">28 Nov</td>
+<td>SQL server accepts connections from Azure services</td>
+<td>Data Factory could not reach the warehouse (first run failed on the firewall)</td>
+</tr>
+<tr><td class="id">28 Nov</td>
+<td>3 Data Factory runs plus a deliberate failure demo</td>
+<td>Proves orchestration and monitoring in the Azure service itself (FR-12, FR-13, K1)</td>
+</tr>
+<tr><td class="id">28 Nov</td>
+<td>Databricks notebooks NB_01–NB_03 rewritten (Delta, partitioned, Z-ordered, parity check)</td>
+<td>The old Synapse notebooks had never run and no longer matched the pipeline: wrong container layout, different surrogate keys, old rule set (FR-05, FR-17, FR-18)</td>
+</tr>
+<tr><td class="id">28 Nov</td>
+<td>Data Factory and Databricks access connector created; connector gets read-only on <code>raw</code>, write on the other zones</td>
+<td>Orchestration and Spark need Azure services that the subscription allows, with least privilege (FR-12, FR-14)</td>
+</tr>
+<tr><td class="id">28 Nov</td>
+<td>Azure SQL warehouse: <code>sql/10</code>, <code>scripts/load_warehouse.py</code>, T-SQL queries <code>sql/11</code></td>
+<td>No warehouse or views existed (FR-09, FR-10, NFR-01 on the warehouse)</td>
+</tr>
+<tr><td class="id">28 Nov</td>
+<td>Budget alarms: 50 USD on the resource group and on the subscription</td>
+<td>No cost guardrail existed; Databricks VMs run outside the project resource group (K10, R2)</td>
+</tr>
+<tr><td class="id">28 Nov</td>
+<td>Security test: write/delete probes use dedicated probe blobs; new <code>--analyst</code> mode</td>
+<td>The old delete probe targeted the real fact table and would have deleted it if run as an identity with write rights</td>
+</tr>
+<tr><td class="id">28 Nov</td>
+<td>Every <code>az</code> call from Python bypasses <code>cmd.exe</code></td>
+<td>On Windows, arguments containing <code>(</code>, <code>)</code> or <code>&amp;</code> (queries, SAS tokens) were silently corrupted</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>Sync uploads only files whose MD5 differs from the blob</td>
+<td>Each sync re-uploaded about 56 MB and took 22 minutes; now unchanged files are skipped and the cloud copy is proven byte-identical</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>Sync refuses to upload processed/curated unless the run published</td>
+<td>A failed run used to push stale data to the cloud</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>Orchestrator <code>scripts/orchestrate.py</code> with step logs, history and alerts</td>
+<td>Stand-in for Synapse Pipelines until Data Factory existed (FR-12, FR-13)</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>Security suite <code>scripts/security_test.py</code> (13 checks)</td>
+<td>No access test existed (FR-14, K8)</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>Analytics suite: 14 queries, DuckDB over ADLS, timings</td>
+<td>Stand-in for Serverless SQL (FR-15, NFR-01)</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>Drift monitoring: run history, rule history, alerts vs last published run</td>
+<td>Data degradation could go unnoticed (NFR-08, the suggested next step in the progress summary)</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>Cross-layer reconciliation, re-reading written files</td>
+<td>Only fact row conservation was checked (K4)</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>12 new data-quality rules (26 to 38) and the WARN severity</td>
+<td>Geolocation had no rules; payments and reviews had no key checks; no domain checks</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>Atomic curated publish; last-known-good kept on failure</td>
+<td>A failed run left stale curated files that looked current</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>Idempotent skip when the source is unchanged; <code>--force</code> and <code>--full-refresh</code></td>
+<td>Reruns rewrote everything for no reason (NFR-04)</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>Stable surrogate keys</td>
+<td>Keys came from row order, so an incremental load could re-point facts</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>CLI exit codes (0 OK, 1 error, 2 failed quality)</td>
+<td>A failed-quality run reported success to scripts and schedulers</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>Analyst access script rewritten</td>
+<td>It could not run (PowerShell parse error) and targeted a container that does not exist</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>Validation script finds <code>az</code> on any machine</td>
+<td>The <code>az.cmd</code> path was hard-coded</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>12 new tests (12 to 24)</td>
+<td>Idempotency, incremental keys, failure handling, quarantine and drift were untested</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>Python virtual environment rebuilt</td>
+<td>It was copied from another PC and pointed to a Python path that does not exist here</td>
+</tr>
+<tr><td class="id">27 Nov</td>
+<td>Azure CLI installed</td>
+<td>Required for every cloud step</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section id="deviations-from-the-phase-1-plan"><h2><span class="n">6</span>Deviations from the Phase 1 plan</h2>
+<p>The plan's compute layer, Azure Synapse Analytics, cannot be created on this subscription. The team applied the contingency for risks R1 (subscription blocks work) and R2 (cost overrun), using the nearest allowed Azure services.</p>
+<h3>Evidence that Synapse is blocked</h3>
+<ul>
+<li><strong>Region policy.</strong> The Azure for Students subscription carries the policy "Allowed resource deployment regions": <code>austriaeast</code>, <code>belgiumcentral</code>, <code>denmarkeast</code>, <code>spaincentral</code>, <code>uaenorth</code>. Students cannot change it.</li>
+<li><strong>Synapse exists only in two of those regions</strong>, and both refused the workspace on 26 Nov 2026 (Azure activity log):<ul>
+<li><code>spaincentral</code>: <code>UnsupportedRegion</code>: "The selected region is not enabled for Synapse Analytics using this subscription."</li>
+<li><code>uaenorth</code>: <code>SqlServerRegionDoesNotAllowProvisioning</code>: "Location 'uaenorth' is not accepting creation of new Windows Azure SQL Database servers."</li>
+</ul>
+</li>
+<li><strong>Other offers were also refused</strong> on 28 Nov: the free Azure SQL Database offer (<code>ProvisioningDisabled</code> in all 4 regions that accept SQL) and the Databricks trial tier (<code>TrialSkuNotSupportedForSubscriptionType</code>).</li>
+<li><strong>Classic Spark clusters cannot start in UAE North</strong>: a run on 28 Nov failed with <code>SkuNotAvailable</code> for <code>Standard_DS3_v2</code>, and a scan found no usable 4-vCPU size there for this subscription.</li>
+</ul>
+<h3>Plan versus implementation</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Phase 1 plan</th>
+<th>Implemented as</th>
+<th>What is the same</th>
+<th>What differs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Synapse Spark (PySpark)</td>
+<td><strong>Azure Databricks</strong>, serverless compute, PySpark notebooks NB_01–NB_03</td>
+<td>Managed Spark in Azure reading ADLS Gen2; parameterised notebooks; Delta Lake</td>
+<td>Different workspace product. Lake access is still blocked by the university's shared Databricks catalog (Section 9)</td>
+</tr>
+<tr>
+<td>Synapse Pipelines + Monitor hub</td>
+<td><strong>Azure Data Factory</strong> pipeline + its Monitor view</td>
+<td>Same pipeline engine family, activities, dependencies, run history, failure branch</td>
+<td>Data Factory is a separate resource instead of being inside a Synapse workspace</td>
+</tr>
+<tr>
+<td>Dedicated SQL pool (warehouse)</td>
+<td><strong>Azure SQL Database</strong>, serverless, auto-pause</td>
+<td>T-SQL star schema with enforced PK/FK, columnstore fact, business views, role-based access</td>
+<td>Single database instead of an MPP pool (sufficient at 112,650 fact rows)</td>
+</tr>
+<tr>
+<td>Synapse Serverless SQL over lake files</td>
+<td><strong>DuckDB</strong> reading ADLS directly with Entra ID, plus T-SQL views in the warehouse</td>
+<td>SQL directly over Parquet in the lake without loading it</td>
+<td>Runs on the team's PC; only the data is in Azure</td>
+</tr>
+<tr>
+<td>Python reference pipeline (not in plan)</td>
+<td><code>src/retail_dwh</code>, run locally</td>
+<td>Same rules and model as the notebooks</td>
+<td>Kept as the tested reference: its 24 unit tests define the expected behaviour, and NB_03 proves Spark produces the same star schema. Until Spark reads the lake, it produces the curated zone</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Performance: Spark versus the reference pipeline</h3>
+<p>Spark would not make this dataset faster. The full local pipeline takes 19–35 seconds for 121 MB of raw files. A cloud Spark run is estimated at 2–4 minutes on serverless, because of startup and Delta-write overhead. Spark pays off at roughly 100 times this data volume. Its value here is that the pipeline runs in the cloud, reads and writes the lake directly, and scales without code changes.</p>
+<h3>Not in the original plan but added</h3>
+<ul>
+<li>Drift monitoring, atomic publish, stable surrogate keys and idempotent skip (beyond NFR-04).</li>
+<li>A parity check proving two independent implementations (pandas and Spark) build an identical star schema.</li>
+<li>Cross-engine verification: the 14 analytical queries give identical answers on DuckDB and on the warehouse.</li>
+<li>A warehouse load log (<code>dw.LoadAudit</code>) recording every load's row counts, total sales and duration.</li>
+</ul>
+</section>
+<section id="what-was-really-achieved"><h2><span class="n">7</span>What was really achieved</h2>
+<p>Every claim below was produced by a script against the live Azure subscription or the real data, and its evidence file is in the repository. Nothing is counted as done because it was only written.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Claim</th>
+<th>Result</th>
+<th>Evidence (repository path)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Curated star schema in Azure is valid</td>
+<td>18/18 checks: grain, keys, 0 orphans</td>
+<td><code>reports/azure_validation/*.json</code></td>
+</tr>
+<tr>
+<td>3 consecutive end-to-end cloud runs</td>
+<td>3/3 succeeded; identical curated content hash each time</td>
+<td><code>reports/orchestration/orchestration_history.csv</code>, <code>three_run_evidence_console.txt</code></td>
+</tr>
+<tr>
+<td><strong>Data Factory orchestrates the warehouse load</strong></td>
+<td>3/3 consecutive successful runs on 28 Nov (115, 110 and 121 s); each logged in <code>dw.LoadAudit</code> with 112,650 fact rows and total sales 13,591,643.70</td>
+<td><code>reports/adf/adf_run_history.csv</code>, Data Factory Monitor, <code>dw.LoadAudit</code></td>
+</tr>
+<tr>
+<td>Reruns are safe</td>
+<td>Unchanged source is skipped; forced reruns are byte-identical; sync re-uploads 0 of 14 unchanged data files</td>
+<td><code>reports/run_history.csv</code>, sync logs</td>
+</tr>
+<tr>
+<td>Every row is accounted for</td>
+<td>Raw = processed = validated + rejected for all 9 entities; curated = warehouse</td>
+<td><code>reports/reconciliation.json</code>, <code>reports/warehouse/*.json</code></td>
+</tr>
+<tr>
+<td>Warehouse matches the lake</td>
+<td>11/11: 5 row counts, total sales 13,591,643.70, 4 enforced foreign keys, 4 views</td>
+<td><code>reports/warehouse/warehouse_load_*.json</code></td>
+</tr>
+<tr>
+<td>Queries are fast</td>
+<td>14/14 under 0.65 s on the warehouse; under 9.8 s directly over ADLS</td>
+<td><code>reports/analytics/warehouse_*</code>, <code>azure_*</code></td>
+</tr>
+<tr>
+<td>Query answers are correct</td>
+<td>All 14 answers identical on DuckDB (lake) and T-SQL (warehouse)</td>
+<td><code>reports/analytics/*/Q*.csv</code></td>
+</tr>
+<tr><td class="id">Data quality</td>
+<td>38 rules; 0 CRITICAL/HIGH failures; 223 suspicious rows flagged (e.g. 166 orders handed to the carrier before purchase)</td>
+<td><code>reports/quality_results.csv</code>, <code>quarantine/rejected_records.csv</code></td>
+</tr>
+<tr><td class="id">Security</td>
+<td>13/13: anonymous access blocked (401); read-only analyst credential can read curated only (403 on write, delete, raw, processed, audit)</td>
+<td><code>reports/security/security_test_*.json</code></td>
+</tr>
+<tr>
+<td>Failure handling</td>
+<td>Local: failure alert raised. Data Factory: with the sales file missing, the copy retried, an alert was written to <code>audit/alerts/</code>, the run ended with code DEPI-PIPELINE-FAILED, and the warehouse kept the last good load</td>
+<td><code>reports/orchestration/alerts/</code>, <code>reports/adf/adf_run_history.csv</code>, Data Factory Monitor</td>
+</tr>
+<tr><td class="id">Software tests</td>
+<td>24/24 pass</td>
+<td><code>pytest -q</code></td>
+</tr>
+<tr><td class="id">Cost control</td>
+<td>Budget alarms active at resource-group and subscription level</td>
+<td>Azure Cost Management, Budgets</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Business findings from the queries</h3>
+<ul>
+<li>Health and beauty is the largest category (9.3 % of item revenue), ahead of watches and gifts (8.9 %).</li>
+<li>The top 10 % of sellers (306) make 67.5 % of item revenue.</li>
+<li>Only 3.05 % of 95,420 customers bought more than once.</li>
+<li>The average order is 137.42 BRL in items (160.24 with freight); the median is 86.90 BRL.</li>
+</ul>
+<h3>Not achieved yet</h3>
+<ul>
+<li><strong>Spark has not processed the data in Azure.</strong> The notebooks are ready for serverless and serverless Spark runs, but reading the lake needs a storage credential in the university's shared Databricks catalog. The team lead's account is refused for that step, and the bootstrap through Data Factory failed on 28 Nov (Section 9 lists the remaining routes).</li>
+<li>Not yet done: the second-account access test, Git, portal screenshots, the raw-file SQL exploration script and the dashboard (optional).</li>
+</ul>
+</section>
+<section id="how-to-try-the-project"><h2><span class="n">8</span>How to try the project</h2>
+<p>You can run the whole pipeline locally in about 2 minutes with no Azure account; the cloud steps need <code>az login</code> to the Azure for Students subscription. All commands run in PowerShell from the project folder.</p>
+<h3>1. Set up (once)</h3>
+<ol>
+<li>Install Python 3.11 and the Azure CLI (<code>winget install -e --id Microsoft.AzureCLI</code>), then open a new terminal.</li>
+<li>Put the Olist archive at <code>data\source\archive.zip</code>.</li>
+<li>Create the environment. If a <code>.venv</code> folder was copied from another PC, delete it first; it will not work.</li>
+</ol>
+<pre><code class="language-powershell">py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e &quot;.[dev,analytics]&quot; mssql-python azure-identity
+</code></pre>
+<h3>2. Try it locally (no Azure)</h3>
+<pre><code class="language-powershell">.\.venv\Scripts\python.exe -m retail_dwh.cli run --archive .\data\source\archive.zip --output .\data\lake --force
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe scripts\run_analytics.py --source local
+</code></pre>
+<p>Expected: status <code>SUCCESS</code>, 112,650 fact rows, 24 tests passed, 14 queries OK. Run the first command again without <code>--force</code> and the status becomes <code>SKIPPED_NO_CHANGE</code>.</p>
+<h3>3. Run it in Azure</h3>
+<pre><code class="language-powershell">az login                                     # pick the Azure for Students account
+.\.venv\Scripts\python.exe scripts\orchestrate.py            # pipeline, tests, sync, Azure validation, analytics over ADLS
+.\.venv\Scripts\python.exe scripts\load_warehouse.py         # curated (ADLS) -&gt; Azure SQL, with reconciliation
+.\.venv\Scripts\python.exe scripts\run_analytics.py --source warehouse
+.\.venv\Scripts\python.exe scripts\security_test.py
+.\.venv\Scripts\python.exe scripts\run_adf_pipeline.py --runs 3             # Data Factory: 3 runs, about 2 min each
+.\.venv\Scripts\python.exe scripts\run_adf_pipeline.py --simulate-failure   # handled-failure demo
+</code></pre>
+<p>The first warehouse step after a quiet period can take about a minute while the database resumes. A teammate connecting to the warehouse from another PC first needs their IP allowed on the SQL server, and a database user created by the admin. Results land in <code>reports\</code> (Section 7 lists each file).</p>
+<p>Once Spark can read the lake, <code>scripts\run_databricks_job.py</code> runs NB_01 to NB_03 on serverless compute, and <code>run_adf_pipeline.py --run-spark</code> runs them as the first step of the Data Factory pipeline.</p>
+<h3>4. Analyst access test (second account)</h3>
+<ol>
+<li>The second account runs <code>az ad signed-in-user show --query id -o tsv</code> and sends the ID.</li>
+<li>The admin runs <code>.\azure\configure_analyst_acl.ps1 -AnalystObjectId &lt;id&gt; -PrincipalType User</code> and waits about 5 minutes.</li>
+<li>The second account runs <code>.\.venv\Scripts\python.exe scripts\security_test.py --analyst</code>. Expected: list and read curated succeed; write, delete, raw, processed and audit return 403.</li>
+</ol>
+<h3>Where to look in the Azure portal (for screenshots)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Portal path</th>
+</tr>
+</thead>
+<tbody>
+<tr><td class="id">Lake zones</td>
+<td>Storage account <code>depiretaildata2026</code> &gt; Containers</td>
+</tr>
+<tr>
+<td>Pipeline runs (3 successes and the failure demo)</td>
+<td>Data Factory <code>adf-depi-retail-2026</code> &gt; Launch Studio &gt; Monitor &gt; Pipeline runs</td>
+</tr>
+<tr>
+<td>Warehouse tables, views and load log</td>
+<td>SQL database <code>sqldb-depi-retail</code> &gt; Query editor (Entra sign-in) &gt; <code>SELECT * FROM dw.LoadAudit</code></td>
+</tr>
+<tr>
+<td>Spark notebooks</td>
+<td>Databricks <code>dbw-depi-retail</code> &gt; Workspace &gt; Shared &gt; depi</td>
+</tr>
+<tr><td class="id">Spending</td>
+<td>Cost Management &gt; Budgets</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Troubleshooting</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>No Python at ...</code></td>
+<td><code>.venv</code> copied from another PC</td>
+<td>Delete <code>.venv</code>, recreate it (step 1)</td>
+</tr>
+<tr>
+<td><code>az</code> not recognised</td>
+<td>Terminal opened before the install</td>
+<td>Open a new terminal</td>
+</tr>
+<tr>
+<td>Pipeline exits with code 2</td>
+<td>A CRITICAL rule failed; nothing was published</td>
+<td>Read <code>reports\quality_results.csv</code> and <code>quarantine\rejected_records.csv</code></td>
+</tr>
+<tr>
+<td>Warehouse connect takes about 1 minute</td>
+<td>Serverless database resuming from auto-pause</td>
+<td>Normal; the scripts retry</td>
+</tr>
+<tr>
+<td>Data Factory copy fails with "timeout already expired"</td>
+<td>Same resume delay</td>
+<td>The copy activities retry automatically</td>
+</tr>
+<tr>
+<td><code>Cannot open server</code> from a new PC</td>
+<td>Your IP is not in the SQL firewall</td>
+<td>Add it: <code>az sql server firewall-rule create -g rg-depi-retail-dev -s sql-depi-retail-2026 -n &lt;name&gt; --start-ip-address &lt;ip&gt; --end-ip-address &lt;ip&gt;</code></td>
+</tr>
+<tr>
+<td>Sync is slow the first time</td>
+<td>Uploads every file once</td>
+<td>Later syncs skip unchanged files</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section id="cost-and-remaining-work"><h2><span class="n">9</span>Cost and remaining work</h2>
+<p>Spending is estimated at under 3 USD so far, mostly the warehouse's active time during loads; check Cost Management for the exact figure, which lags by up to 24 hours. Nothing runs between demos: the SQL database pauses after 15 idle minutes, the Spark cluster is terminated, and Data Factory runs only when triggered.</p>
+<h3>Cost guardrails</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Resource</th>
+<th>What costs money</th>
+<th>Guardrail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Storage account</td>
+<td>Storage and transactions (cents)</td>
+<td>Incremental sync skips unchanged files</td>
+</tr>
+<tr>
+<td>SQL database (serverless)</td>
+<td>About 0.50 USD per active vCore-hour; storage capped at 2 GB</td>
+<td>Auto-pause after 15 idle minutes</td>
+</tr>
+<tr><td class="id">Databricks</td>
+<td>Compute only while a job runs; serverless jobs bill per use</td>
+<td>No NAT gateway; idle workspace costs nothing; cluster auto-terminates in 15 minutes</td>
+</tr>
+<tr><td class="id">Data Factory</td>
+<td>Per activity run (cents per pipeline run)</td>
+<td>Runs only when triggered</td>
+</tr>
+<tr><td class="id">Budget alarms</td>
+<td>Free</td>
+<td>Email at 10/50/80/100 % of 50 USD (resource group and subscription)</td>
+</tr>
+</tbody>
+</table></div>
+<p>After grading, delete the Databricks workspace, the SQL database and Data Factory to stop all charges. Keep the storage account if the data is needed.</p>
+<h3>Progress estimate</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Weight</th>
+<th>Done</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data ingestion into the lake</td>
+<td>10 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Processing and data quality (Spark version not yet run on the data)</td>
+<td>20 %</td>
+<td>70 %</td>
+</tr>
+<tr><td class="id">Star schema</td>
+<td>10 %</td>
+<td>100 %</td>
+</tr>
+<tr><td class="id">Warehouse</td>
+<td>10 %</td>
+<td>100 %</td>
+</tr>
+<tr><td class="id">Analytics</td>
+<td>10 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Orchestration (Spark step still off)</td>
+<td>10 %</td>
+<td>90 %</td>
+</tr>
+<tr>
+<td>Monitoring, alerts, budget</td>
+<td>5 %</td>
+<td>90 %</td>
+</tr>
+<tr>
+<td>Security (second-account test pending)</td>
+<td>5 %</td>
+<td>85 %</td>
+</tr>
+<tr><td class="id">Documentation</td>
+<td>10 %</td>
+<td>90 %</td>
+</tr>
+<tr>
+<td>Final deliverables (presentation, screenshots, diagrams)</td>
+<td>10 %</td>
+<td>10 %</td>
+</tr>
+<tr>
+<td><strong>Overall</strong></td>
+<td><strong>100 %</strong></td>
+<td><strong>about 80 %</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Open decision: letting Spark read the lake</h3>
+<p>Databricks refuses the team lead's account when registering the lake's access identity, because the university account is not fully linked inside Databricks. On 28 Nov the team tried registering it through Data Factory as a temporary workspace admin. Databricks then demanded a management token that a Data Factory step cannot send, so the attempt failed and the rights were reverted. Remaining routes:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>What it takes</th>
+<th>Main risk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>University Databricks admin</td>
+<td>Link the team lead's account, or grant the create-credential permission</td>
+<td>Response time before 30 Nov</td>
+</tr>
+<tr>
+<td>Second workspace in Denmark East</td>
+<td>Classic single-node cluster with a stored access token; about an hour of setup, 2–5 USD</td>
+<td>vCPU quota not yet confirmed</td>
+</tr>
+<tr>
+<td>Grant on the shared catalog</td>
+<td>Give Data Factory only the create-credential permission</td>
+<td>Touches the university-wide catalog; may not be allowed for a student account</td>
+</tr>
+<tr>
+<td>App registration</td>
+<td>A service principal that can send both tokens itself</td>
+<td>The university may block app registrations</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Remaining work by deadline</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Due</th>
+<th>Task</th>
+<th>Phase 1 link</th>
+</tr>
+</thead>
+<tbody>
+<tr><td class="id">30 Nov</td>
+<td>Spark reads the lake (route above), then a Data Factory run with the Spark step on</td>
+<td>FR-05, FR-17, FR-18</td>
+</tr>
+<tr><td class="id">30 Nov</td>
+<td>Put the project in Git and push to the team repository (no secrets)</td>
+<td>NFR-06</td>
+</tr>
+<tr><td class="id">30 Nov</td>
+<td>Raw-file SQL exploration script</td>
+<td>FR-04, US-04</td>
+</tr>
+<tr><td class="id">2 Dec</td>
+<td>Second-account access test and screenshots</td>
+<td>FR-14, K8</td>
+</tr>
+<tr><td class="id">2 Dec</td>
+<td>Portal screenshots and test report</td>
+<td>Deliverables, WP-21, WP-22</td>
+</tr>
+<tr><td class="id">2–3 Dec</td>
+<td>Teammate runs the project from this guide; rehearse</td>
+<td>US-09, NFR-05</td>
+</tr>
+<tr><td class="id">4 Dec</td>
+<td>Final presentation</td>
+<td>K9</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+  </main>
+  <footer>Replaces the earlier Project Guide doc (version of 28 Nov, 01:09 UTC), which did not yet include the Data Factory results or the Spark bootstrap attempt. Source of truth for status: <code>docs/DELIVERY_STATUS.md</code>.</footer>
+</div>

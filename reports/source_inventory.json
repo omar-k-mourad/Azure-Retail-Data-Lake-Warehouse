@@ -1,0 +1,38 @@
+[
+  {
+    "file": "olist_customers_dataset.csv",
+    "bytes": 9033957
+  },
+  {
+    "file": "olist_geolocation_dataset.csv",
+    "bytes": 61273883
+  },
+  {
+    "file": "olist_order_items_dataset.csv",
+    "bytes": 15438671
+  },
+  {
+    "file": "olist_order_payments_dataset.csv",
+    "bytes": 5777138
+  },
+  {
+    "file": "olist_order_reviews_dataset.csv",
+    "bytes": 14451670
+  },
+  {
+    "file": "olist_orders_dataset.csv",
+    "bytes": 17654914
+  },
+  {
+    "file": "olist_products_dataset.csv",
+    "bytes": 2379446
+  },
+  {
+    "file": "olist_sellers_dataset.csv",
+    "bytes": 174703
+  },
+  {
+    "file": "product_category_name_translation.csv",
+    "bytes": 2613
+  }
+]

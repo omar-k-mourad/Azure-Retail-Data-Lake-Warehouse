@@ -1,0 +1,13 @@
+query_id,query_name,run_1_seconds,run_2_seconds,run_3_seconds,median_seconds,under_10_seconds,notes
+Q01,Monthly item revenue,,,,,,
+Q02,Top products,,,,,,
+Q03,Sales by seller state,,,,,,
+Q04,Sales by customer state,,,,,,
+Q05,Freight by seller,,,,,,
+Q06,Items by order status,,,,,,
+Q07,Average item price by category,,,,,,
+Q08,Customer lifetime item spend,,,,,,
+Q09,Monthly freight,,,,,,
+Q10,Items by category,,,,,,
+Q11,Average order total proxy,,,,,,
+Q12,Monthly seller performance,,,,,,

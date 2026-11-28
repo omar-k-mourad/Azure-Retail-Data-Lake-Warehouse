@@ -1,0 +1,28 @@
+{
+  "run_id": "20261126T103912Z_9961d03a",
+  "fact_grain": "one row per order_id + order_item_id",
+  "source_order_item_rows": 112650,
+  "order_items_after_source_validation": 112650,
+  "order_item_rows_rejected_before_fact": 0,
+  "fact_rows_before_fact_quality": 112650,
+  "fact_rows_rejected_by_fact_quality": 0,
+  "curated_fact_sales_rows": 112650,
+  "source_rows_accounted_for": 112650,
+  "row_count_reconciles": true,
+  "curated_publish_allowed": true,
+  "note": "Row conservation is checked separately from financial reconciliation. Rejected counts are stage-specific and must not be inferred from source minus final fact alone.",
+  "revenue_reconciliation": {
+    "measure_definition": "sum(order_items.price + order_items.freight_value) versus sum(payments.payment_value), grouped by order_id",
+    "tolerance": 0.01,
+    "orders_with_item_amount": 98666,
+    "orders_with_payment_amount": 99440,
+    "orders_with_both_measures": 98665,
+    "orders_with_mismatch_over_tolerance": 378,
+    "orders_missing_payment_measure": 1,
+    "orders_missing_item_measure": 775,
+    "total_item_amount": 15843553.24,
+    "total_payment_amount": 16008872.12,
+    "total_delta_payment_minus_items": 165318.88,
+    "interpretation": "Diagnostic comparison only; investigate mismatches before defining a pass/fail business rule."
+  }
+}

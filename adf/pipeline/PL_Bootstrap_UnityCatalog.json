@@ -1,0 +1,87 @@
+{
+  "name": "PL_Bootstrap_UnityCatalog",
+  "properties": {
+    "description": "One-time bootstrap run as the Data Factory managed identity while it is temporarily a Databricks workspace admin: registers access connector dbac-depi-retail as UC storage credential sc_depi_lake (the human account cannot pass the Entra identity check), binds it to this workspace only and hands ownership to the workspace admins group.",
+    "activities": [
+      {
+        "name": "Create_Storage_Credential",
+        "type": "WebActivity",
+        "policy": {
+          "timeout": "0.00:05:00",
+          "retry": 0
+        },
+        "typeProperties": {
+          "method": "POST",
+          "url": "https://adb-7405618675418055.15.azuredatabricks.net/api/2.1/unity-catalog/storage-credentials",
+          "headers": {
+            "Content-Type": "application/json",
+            "X-Databricks-Azure-Workspace-Resource-Id": "/subscriptions/a0dfb4b5-b3d9-479c-9ac2-c4a2bc57636d/resourceGroups/rg-depi-retail-dev/providers/Microsoft.Databricks/workspaces/dbw-depi-retail"
+          },
+          "body": "{\"name\": \"sc_depi_lake\", \"azure_managed_identity\": {\"access_connector_id\": \"/subscriptions/a0dfb4b5-b3d9-479c-9ac2-c4a2bc57636d/resourceGroups/rg-depi-retail-dev/providers/Microsoft.Databricks/accessConnectors/dbac-depi-retail\"}, \"comment\": \"Access connector dbac-depi-retail; least-privilege container roles (Reader raw, Contributor processed/curated/audit); no keys\"}",
+          "authentication": {
+            "type": "MSI",
+            "resource": "2ff814a6-3304-4ab8-85cb-cd0e6f879c1d"
+          }
+        }
+      },
+      {
+        "name": "Grant_Team_Lead",
+        "type": "WebActivity",
+        "policy": {
+          "timeout": "0.00:05:00",
+          "retry": 0
+        },
+        "typeProperties": {
+          "method": "PATCH",
+          "url": "https://adb-7405618675418055.15.azuredatabricks.net/api/2.1/unity-catalog/permissions/storage_credential/sc_depi_lake",
+          "headers": {
+            "Content-Type": "application/json",
+            "X-Databricks-Azure-Workspace-Resource-Id": "/subscriptions/a0dfb4b5-b3d9-479c-9ac2-c4a2bc57636d/resourceGroups/rg-depi-retail-dev/providers/Microsoft.Databricks/workspaces/dbw-depi-retail"
+          },
+          "body": "{\"changes\": [{\"principal\": \"ma28611150102434@depi.eui.edu.eg\", \"add\": [\"ALL_PRIVILEGES\", \"MANAGE\"]}]}",
+          "authentication": {
+            "type": "MSI",
+            "resource": "2ff814a6-3304-4ab8-85cb-cd0e6f879c1d"
+          }
+        },
+        "dependsOn": [
+          {
+            "activity": "Create_Storage_Credential",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Isolate_And_Hand_Over",
+        "type": "WebActivity",
+        "policy": {
+          "timeout": "0.00:05:00",
+          "retry": 0
+        },
+        "typeProperties": {
+          "method": "PATCH",
+          "url": "https://adb-7405618675418055.15.azuredatabricks.net/api/2.1/unity-catalog/storage-credentials/sc_depi_lake",
+          "headers": {
+            "Content-Type": "application/json",
+            "X-Databricks-Azure-Workspace-Resource-Id": "/subscriptions/a0dfb4b5-b3d9-479c-9ac2-c4a2bc57636d/resourceGroups/rg-depi-retail-dev/providers/Microsoft.Databricks/workspaces/dbw-depi-retail"
+          },
+          "body": "{\"isolation_mode\": \"ISOLATION_MODE_ISOLATED\", \"owner\": \"_workspace_admins_dbw_depi_retail_7405618675418055\"}",
+          "authentication": {
+            "type": "MSI",
+            "resource": "2ff814a6-3304-4ab8-85cb-cd0e6f879c1d"
+          }
+        },
+        "dependsOn": [
+          {
+            "activity": "Grant_Team_Lead",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

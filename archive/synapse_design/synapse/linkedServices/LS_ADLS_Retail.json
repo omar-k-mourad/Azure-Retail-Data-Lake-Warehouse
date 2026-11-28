@@ -1,0 +1,11 @@
+{
+  "name": "LS_ADLS_Retail",
+  "properties": {
+    "type": "AzureBlobFS",
+    "typeProperties": {
+      "url": "https://<storage-account>.dfs.core.windows.net",
+      "accountKind": "StorageV2"
+    },
+    "connectVia": { "referenceName": "AutoResolveIntegrationRuntime", "type": "IntegrationRuntimeReference" }
+  }
+}

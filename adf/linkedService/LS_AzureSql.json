@@ -1,0 +1,11 @@
+{
+  "type": "AzureSqlDatabase",
+  "version": "2.0",
+  "typeProperties": {
+    "server": "sql-depi-retail-2026.database.windows.net",
+    "database": "sqldb-depi-retail",
+    "encrypt": "mandatory",
+    "trustServerCertificate": false,
+    "authenticationType": "SystemAssignedManagedIdentity"
+  }
+}

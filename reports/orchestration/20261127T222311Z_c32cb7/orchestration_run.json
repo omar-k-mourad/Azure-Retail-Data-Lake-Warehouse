@@ -1,0 +1,56 @@
+{
+  "orchestration_id": "20261127T222311Z_c32cb7",
+  "cycle": 1,
+  "started_at_utc": "2026-11-27T22:23:11.282191+00:00",
+  "mode": "azure",
+  "steps": [
+    {
+      "step": "pipeline",
+      "exit_code": 0,
+      "status": "SUCCEEDED",
+      "duration_seconds": 20.77,
+      "log": "reports/orchestration/20261127T222311Z_c32cb7/pipeline.log",
+      "pipeline_run_id": "20261127T222312Z_07e7b73b",
+      "pipeline_status": "SUCCESS",
+      "drift_alerts": [],
+      "curated_content_sha256": {
+        "dim_product": "9ae3bf8f1e25b83e27b9ba934cb8b9611e252d52387498cb2e2db2a8aa33df65",
+        "dim_customer": "a6b85a6f7c20e8a64f74d9bba75ba1efd747f8579d78d10d50a4dfd5c05d19a1",
+        "dim_store": "9ba5d3e6cfad866a77186a431db0db6647ca4e3ba74903058ef161ec4998b913",
+        "dim_date": "dac8d1e841e1f6523a5d9f13798bc14850cb5198634161f1e5e619395128b1e9",
+        "fact_sales": "95dbcee22d13fd425fcf91affcfbead9149c91251a797da178b8cf1f26c3beea"
+      }
+    },
+    {
+      "step": "tests",
+      "exit_code": 0,
+      "status": "SUCCEEDED",
+      "duration_seconds": 10.23,
+      "log": "reports/orchestration/20261127T222311Z_c32cb7/tests.log"
+    },
+    {
+      "step": "sync",
+      "exit_code": 0,
+      "status": "SUCCEEDED",
+      "duration_seconds": 1327.97,
+      "log": "reports/orchestration/20261127T222311Z_c32cb7/sync.log"
+    },
+    {
+      "step": "validate_azure",
+      "exit_code": 0,
+      "status": "SUCCEEDED",
+      "duration_seconds": 31.43,
+      "log": "reports/orchestration/20261127T222311Z_c32cb7/validate_azure.log"
+    },
+    {
+      "step": "analytics",
+      "exit_code": 0,
+      "status": "SUCCEEDED",
+      "duration_seconds": 237.58,
+      "log": "reports/orchestration/20261127T222311Z_c32cb7/analytics.log"
+    }
+  ],
+  "status": "SUCCEEDED",
+  "completed_at_utc": "2026-11-27T22:50:19.276403+00:00",
+  "duration_seconds": 1627.98
+}

@@ -1,0 +1,6 @@
+{
+  "type": "AzureBlobFS",
+  "typeProperties": {
+    "url": "https://depiretaildata2026.dfs.core.windows.net"
+  }
+}

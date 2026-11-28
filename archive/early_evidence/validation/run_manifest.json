@@ -1,0 +1,28 @@
+{
+  "run_id": "20261126T103912Z_9961d03a",
+  "started_at_utc": "2026-11-26T10:39:12.976819+00:00",
+  "completed_at_utc": "2026-11-26T10:39:25.516893+00:00",
+  "status": "SUCCESS",
+  "format": "csv",
+  "entities": [
+    "customers",
+    "geolocation",
+    "order_items",
+    "payments",
+    "reviews",
+    "orders",
+    "products",
+    "sellers",
+    "category_translation"
+  ],
+  "rule_count": 26,
+  "failed_rule_count": 0,
+  "critical_failed_rule_count": 0,
+  "high_failed_rule_count": 0,
+  "quality_failed_rules": 0,
+  "fact_sales_rows": 112650,
+  "curated_publish_allowed": true,
+  "quality_report": "reports/quality_results.csv",
+  "quarantine_report": "quarantine/rejected_records.csv",
+  "reconciliation_report": "reports/reconciliation.json"
+}

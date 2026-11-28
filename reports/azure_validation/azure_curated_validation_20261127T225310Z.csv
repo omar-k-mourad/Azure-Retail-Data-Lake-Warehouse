@@ -1,0 +1,19 @@
+﻿check,entity,actual,expected,status,note
+duplicate_order_id_order_item_id,fact_sales,0,0,PASS,Expected grain: one row per order_id + order_item_id.
+unique_sales_keys_match_fact_rows,fact_sales,112650,112650,PASS,
+dimension_primary_key_nulls,dim_product,0,0,PASS,
+dimension_primary_key_duplicates,dim_product,0,0,PASS,
+fact_foreign_key_nulls,fact_sales,0,0,PASS,Foreign key: product_key
+orphan_fact_foreign_keys,fact_sales,0,0,PASS,product_key -> dim_product.product_key
+dimension_primary_key_nulls,dim_customer,0,0,PASS,
+dimension_primary_key_duplicates,dim_customer,0,0,PASS,
+fact_foreign_key_nulls,fact_sales,0,0,PASS,Foreign key: customer_key
+orphan_fact_foreign_keys,fact_sales,0,0,PASS,customer_key -> dim_customer.customer_key
+dimension_primary_key_nulls,dim_store,0,0,PASS,
+dimension_primary_key_duplicates,dim_store,0,0,PASS,
+fact_foreign_key_nulls,fact_sales,0,0,PASS,Foreign key: store_key
+orphan_fact_foreign_keys,fact_sales,0,0,PASS,store_key -> dim_store.store_key
+dimension_primary_key_nulls,dim_date,0,0,PASS,
+dimension_primary_key_duplicates,dim_date,0,0,PASS,
+fact_foreign_key_nulls,fact_sales,0,0,PASS,Foreign key: date_key
+orphan_fact_foreign_keys,fact_sales,0,0,PASS,date_key -> dim_date.date_key

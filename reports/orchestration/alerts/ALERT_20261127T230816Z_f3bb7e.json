@@ -1,0 +1,9 @@
+{
+  "severity": "ERROR",
+  "orchestration_id": "20261127T230816Z_f3bb7e",
+  "failed_step": "pipeline",
+  "raised_at_utc": "2026-11-27T23:08:17.573296+00:00",
+  "failure_tail": [
+    "PIPELINE ERROR: FileNotFoundError: Archive not found: data\\source\\DOES_NOT_EXIST.zip"
+  ]
+}

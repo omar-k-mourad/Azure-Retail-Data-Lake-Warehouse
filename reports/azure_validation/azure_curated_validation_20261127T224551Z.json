@@ -1,0 +1,256 @@
+{
+  "run_id": "20261127T224551Z",
+  "generated_at_utc": "2026-11-27T22:46:21.393985+00:00",
+  "storage_account": "depiretaildata2026",
+  "container": "curated",
+  "status": "SUCCESS",
+  "total_check_count": 18,
+  "passed_check_count": 18,
+  "failed_check_count": 0,
+  "entities": {
+    "fact_sales": {
+      "rows": 112650,
+      "columns": [
+        "order_id",
+        "order_item_id",
+        "product_key",
+        "customer_key",
+        "store_key",
+        "date_key",
+        "sales_amount",
+        "freight_value",
+        "order_status"
+      ],
+      "downloaded_bytes": 4902760
+    },
+    "dim_customer": {
+      "rows": 99441,
+      "columns": [
+        "customer_key",
+        "customer_id",
+        "customer_unique_id",
+        "customer_zip_code_prefix",
+        "customer_city",
+        "customer_state"
+      ],
+      "downloaded_bytes": 7603603
+    },
+    "dim_product": {
+      "rows": 32951,
+      "columns": [
+        "product_key",
+        "product_id",
+        "product_category_name",
+        "product_name_lenght",
+        "product_description_lenght",
+        "product_photos_qty",
+        "product_weight_g",
+        "product_length_cm",
+        "product_height_cm",
+        "product_width_cm",
+        "product_category_name_english"
+      ],
+      "downloaded_bytes": 1637693
+    },
+    "dim_store": {
+      "rows": 3095,
+      "columns": [
+        "store_key",
+        "seller_id",
+        "seller_zip_code_prefix",
+        "seller_city",
+        "seller_state"
+      ],
+      "downloaded_bytes": 151544
+    },
+    "dim_date": {
+      "rows": 774,
+      "columns": [
+        "full_date",
+        "date_key",
+        "day",
+        "month",
+        "month_name",
+        "quarter",
+        "year"
+      ],
+      "downloaded_bytes": 15834
+    }
+  },
+  "relationships": {
+    "product_key": {
+      "dimension": "dim_product",
+      "dimension_rows": 32951,
+      "distinct_fact_keys": 32951,
+      "orphan_key_count": 0,
+      "sample_orphan_keys": []
+    },
+    "customer_key": {
+      "dimension": "dim_customer",
+      "dimension_rows": 99441,
+      "distinct_fact_keys": 98666,
+      "orphan_key_count": 0,
+      "sample_orphan_keys": []
+    },
+    "store_key": {
+      "dimension": "dim_store",
+      "dimension_rows": 3095,
+      "distinct_fact_keys": 3095,
+      "orphan_key_count": 0,
+      "sample_orphan_keys": []
+    },
+    "date_key": {
+      "dimension": "dim_date",
+      "dimension_rows": 774,
+      "distinct_fact_keys": 616,
+      "orphan_key_count": 0,
+      "sample_orphan_keys": []
+    }
+  },
+  "checks": [
+    {
+      "check": "duplicate_order_id_order_item_id",
+      "entity": "fact_sales",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": "Expected grain: one row per order_id + order_item_id."
+    },
+    {
+      "check": "unique_sales_keys_match_fact_rows",
+      "entity": "fact_sales",
+      "actual": 112650,
+      "expected": 112650,
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "dimension_primary_key_nulls",
+      "entity": "dim_product",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "dimension_primary_key_duplicates",
+      "entity": "dim_product",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "fact_foreign_key_nulls",
+      "entity": "fact_sales",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": "Foreign key: product_key"
+    },
+    {
+      "check": "orphan_fact_foreign_keys",
+      "entity": "fact_sales",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": "product_key -> dim_product.product_key"
+    },
+    {
+      "check": "dimension_primary_key_nulls",
+      "entity": "dim_customer",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "dimension_primary_key_duplicates",
+      "entity": "dim_customer",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "fact_foreign_key_nulls",
+      "entity": "fact_sales",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": "Foreign key: customer_key"
+    },
+    {
+      "check": "orphan_fact_foreign_keys",
+      "entity": "fact_sales",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": "customer_key -> dim_customer.customer_key"
+    },
+    {
+      "check": "dimension_primary_key_nulls",
+      "entity": "dim_store",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "dimension_primary_key_duplicates",
+      "entity": "dim_store",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "fact_foreign_key_nulls",
+      "entity": "fact_sales",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": "Foreign key: store_key"
+    },
+    {
+      "check": "orphan_fact_foreign_keys",
+      "entity": "fact_sales",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": "store_key -> dim_store.store_key"
+    },
+    {
+      "check": "dimension_primary_key_nulls",
+      "entity": "dim_date",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "dimension_primary_key_duplicates",
+      "entity": "dim_date",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "fact_foreign_key_nulls",
+      "entity": "fact_sales",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": "Foreign key: date_key"
+    },
+    {
+      "check": "orphan_fact_foreign_keys",
+      "entity": "fact_sales",
+      "actual": 0,
+      "expected": 0,
+      "status": "PASS",
+      "note": "date_key -> dim_date.date_key"
+    }
+  ]
+}

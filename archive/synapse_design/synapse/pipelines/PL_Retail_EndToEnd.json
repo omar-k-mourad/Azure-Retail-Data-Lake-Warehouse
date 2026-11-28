@@ -1,0 +1,241 @@
+{
+  "name": "PL_Retail_EndToEnd",
+  "properties": {
+    "parameters": {
+      "storageAccount": {
+        "type": "string",
+        "defaultValue": "<storage-account>"
+      },
+      "container": {
+        "type": "string",
+        "defaultValue": "retail"
+      },
+      "runId": {
+        "type": "string",
+        "defaultValue": "manual_run"
+      },
+      "loadDedicatedSqlPool": {
+        "type": "bool",
+        "defaultValue": false
+      }
+    },
+    "activities": [
+      {
+        "name": "NB_01_RawToProcessed",
+        "type": "SynapseNotebook",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "notebook": {
+            "referenceName": "NB_01_RawToProcessed",
+            "type": "NotebookReference"
+          },
+          "parameters": {
+            "storageAccount": {
+              "value": {
+                "value": "@pipeline().parameters.storageAccount",
+                "type": "Expression"
+              }
+            },
+            "container": {
+              "value": {
+                "value": "@pipeline().parameters.container",
+                "type": "Expression"
+              }
+            },
+            "runId": {
+              "value": {
+                "value": "@pipeline().parameters.runId",
+                "type": "Expression"
+              }
+            }
+          },
+          "sparkPool": {
+            "referenceName": "sparkretail",
+            "type": "BigDataPoolReference"
+          },
+          "executorSize": "Small",
+          "conf": {
+            "spark.dynamicAllocation.enabled": "false"
+          }
+        }
+      },
+      {
+        "name": "NB_02_BuildCurated",
+        "type": "SynapseNotebook",
+        "dependsOn": [
+          {
+            "activity": "NB_01_RawToProcessed",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "notebook": {
+            "referenceName": "NB_02_BuildCurated",
+            "type": "NotebookReference"
+          },
+          "parameters": {
+            "storageAccount": {
+              "value": {
+                "value": "@pipeline().parameters.storageAccount",
+                "type": "Expression"
+              }
+            },
+            "container": {
+              "value": {
+                "value": "@pipeline().parameters.container",
+                "type": "Expression"
+              }
+            },
+            "runId": {
+              "value": {
+                "value": "@pipeline().parameters.runId",
+                "type": "Expression"
+              }
+            }
+          },
+          "sparkPool": {
+            "referenceName": "sparkretail",
+            "type": "BigDataPoolReference"
+          },
+          "executorSize": "Small"
+        }
+      },
+      {
+        "name": "NB_03_QualityAndReconciliation",
+        "type": "SynapseNotebook",
+        "dependsOn": [
+          {
+            "activity": "NB_02_BuildCurated",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "notebook": {
+            "referenceName": "NB_03_QualityAndReconciliation",
+            "type": "NotebookReference"
+          },
+          "parameters": {
+            "storageAccount": {
+              "value": {
+                "value": "@pipeline().parameters.storageAccount",
+                "type": "Expression"
+              }
+            },
+            "container": {
+              "value": {
+                "value": "@pipeline().parameters.container",
+                "type": "Expression"
+              }
+            },
+            "runId": {
+              "value": {
+                "value": "@pipeline().parameters.runId",
+                "type": "Expression"
+              }
+            }
+          },
+          "sparkPool": {
+            "referenceName": "sparkretail",
+            "type": "BigDataPoolReference"
+          },
+          "executorSize": "Small"
+        }
+      },
+      {
+        "name": "IF_LoadDedicatedSqlPool",
+        "type": "IfCondition",
+        "dependsOn": [
+          {
+            "activity": "NB_03_QualityAndReconciliation",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "expression": {
+            "value": "@pipeline().parameters.loadDedicatedSqlPool",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "name": "LoadDedicatedWarehouse",
+              "type": "Script",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "linkedServiceName": {
+                "referenceName": "LS_RetailDedicatedPool",
+                "type": "LinkedServiceReference"
+              },
+              "typeProperties": {
+                "scripts": [
+                  {
+                    "type": "NonQuery",
+                    "text": "TRUNCATE TABLE dbo.FactSales; TRUNCATE TABLE dbo.DimDate; TRUNCATE TABLE dbo.DimStore; TRUNCATE TABLE dbo.DimCustomer; TRUNCATE TABLE dbo.DimProduct; DECLARE @sql nvarchar(max); SET @sql=N'COPY INTO dbo.DimProduct FROM ''https://' + @storageAccount + '.dfs.core.windows.net/' + @container + '/curated/dim_product/'' WITH (FILE_TYPE=''PARQUET'', CREDENTIAL=(IDENTITY=''Managed Identity''));'; EXEC(@sql); SET @sql=N'COPY INTO dbo.DimCustomer FROM ''https://' + @storageAccount + '.dfs.core.windows.net/' + @container + '/curated/dim_customer/'' WITH (FILE_TYPE=''PARQUET'', CREDENTIAL=(IDENTITY=''Managed Identity''));'; EXEC(@sql); SET @sql=N'COPY INTO dbo.DimStore FROM ''https://' + @storageAccount + '.dfs.core.windows.net/' + @container + '/curated/dim_store/'' WITH (FILE_TYPE=''PARQUET'', CREDENTIAL=(IDENTITY=''Managed Identity''));'; EXEC(@sql); SET @sql=N'COPY INTO dbo.DimDate FROM ''https://' + @storageAccount + '.dfs.core.windows.net/' + @container + '/curated/dim_date/'' WITH (FILE_TYPE=''PARQUET'', CREDENTIAL=(IDENTITY=''Managed Identity''));'; EXEC(@sql); SET @sql=N'COPY INTO dbo.FactSales FROM ''https://' + @storageAccount + '.dfs.core.windows.net/' + @container + '/curated/fact_sales/'' WITH (FILE_TYPE=''PARQUET'', CREDENTIAL=(IDENTITY=''Managed Identity''));'; EXEC(@sql);",
+                    "parameters": [
+                      {
+                        "name": "storageAccount",
+                        "type": "String",
+                        "value": {
+                          "value": "@pipeline().parameters.storageAccount",
+                          "type": "Expression"
+                        },
+                        "direction": "Input"
+                      },
+                      {
+                        "name": "container",
+                        "type": "String",
+                        "value": {
+                          "value": "@pipeline().parameters.container",
+                          "type": "Expression"
+                        },
+                        "direction": "Input"
+                      }
+                    ]
+                  }
+                ],
+                "scriptBlockExecutionTimeout": "02:00:00"
+              }
+            }
+          ],
+          "ifFalseActivities": []
+        }
+      }
+    ],
+    "concurrency": 1
+  }
+}

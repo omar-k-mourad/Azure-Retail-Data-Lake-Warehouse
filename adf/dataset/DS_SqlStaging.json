@@ -1,0 +1,9 @@
+{
+  "linkedServiceName": {"referenceName": "LS_AzureSql", "type": "LinkedServiceReference"},
+  "parameters": {"tableName": {"type": "string"}},
+  "type": "AzureSqlTable",
+  "typeProperties": {
+    "schema": "stg",
+    "table": {"value": "@dataset().tableName", "type": "Expression"}
+  }
+}
