@@ -1,138 +1,101 @@
 # Architecture
 
-This describes the platform **as built and deployed** (1 Dec 2026). The whole flow runs in Azure and starts on its own when the shop's daily extract lands in `raw`; the team PC is only used for development. Since Olist is a historical dataset, a replay job plays the shop: it releases the history one day at a time (see [Simulated live feed](#simulated-live-feed)). The original Synapse design is kept in [`archive/synapse_design/`](../archive/synapse_design); why it changed is explained in [DELIVERY_STATUS.md](DELIVERY_STATUS.md).
+## The scenario
 
-## Data flow
+Olist, a Brazilian e-commerce marketplace, exports the tables of its order system every night: orders, order lines, payments, reviews, customers, products and sellers. The data team needs a daily star schema that analysts query in SQL and managers read in Power BI, with data quality checked before anything is published.
+
+Olist's public dataset is historical (Sep 2016 – Oct 2018), so a simulator plays the shop: the platform starts with the history to 31 Jul 2018 and receives August 2018 one day at a time.
+
+## Overview
 
 ```mermaid
 flowchart LR
-  SRC[(source<br/>shop system: full Olist)] --> RP[Replay job<br/>caj-depi-retail-replay]
-  RP -->|extracts/day/ + _ready.json| R
-  R -. BlobCreated _ready.json .-> T([ADF event trigger<br/>+ daily 02:00 UTC])
-  T --> F
-  subgraph Data Factory: PL_Retail_EndToEnd
-    F[start job, wait,<br/>check status]
-    L[copy + swap<br/>only if curated changed]
+  subgraph SHOP[The shop - simulated]
+    SRC[(Files/source<br/>order system)] --> EXP[nb_shop_export<br/>nightly export]
   end
-  subgraph ADLS Gen2: depiretaildata2026
-    R[(raw<br/>append-only)]
-    PR[(processed)]
-    C[(curated)]
-    AU[(audit)]
+  subgraph LH[Fabric workspace - lakehouse lh_retail]
+    RAW[(raw<br/>Files/raw/extracts/day<br/>CSV, append-only)]
+    ING[nb_ingest<br/>Spark]
+    PRO[(processed<br/>Files/processed<br/>Delta, typed)]
+    TRN[nb_transform<br/>Spark]
+    CUR[(curated<br/>Tables: star schema<br/>Delta)]
+    AUD[(audit<br/>Tables: pipeline_runs,<br/>dq_results, dq_quarantine)]
   end
-  subgraph Container Apps job: caj-depi-retail-pipeline
-    P[retail-dwh run-lake<br/>clean · 38 DQ rules · star schema]
-  end
-  subgraph Azure SQL: sqldb-depi-retail
-    STG[stg tables]
-    DW[dw star schema]
-    RPT[rpt views]
-  end
-  F --> P
-  R --> P
-  P --> PR
-  P --> C
-  P --> AU
-  F --> L
-  C --> L
-  L --> STG
-  STG -->|usp_swap_from_staging| DW
-  DW --> RPT
-  RPT --> U[Analysts]
-  S[Databricks notebooks<br/>NB_01–NB_03] -. lake access pending .-> C
-  P -. logs .-> LA[(Log Analytics)]
-  F -. run history .-> LA
+  EXP --> RAW --> ING --> PRO --> TRN
+  TRN --> CUR
+  TRN --> AUD
+  CUR --> SQL[SQL analytics endpoint<br/>rpt views, 14 queries]
+  CUR --> BI[Power BI<br/>Direct Lake]
+  PL([pl_daily: export → ingest → transform<br/>daily schedule]) -.-> EXP
 ```
 
-The pipeline code is the same in both places it can run. `src/retail_dwh/lake.py` hides where files live: a local folder (`data/lake`, used by the tests and `run_local.ps1`) or the ADLS containers (used by the cloud job, through the job's managed identity). Nothing is downloaded to disk in the cloud: files are streamed into memory and written straight back.
-
-## Simulated live feed
-
-Olist ends in 2018, so nothing new would ever arrive. To run the platform as it would run for a live shop:
-
-- The full dataset sits in the `source` container, which stands for the shop's own system. Only the replay job reads it.
-- The base extract holds the history up to **31 Jul 2018** (about 105,400 fact rows). August 2018 (about 6,500 orders) is held back.
-- `azure/replay_next_day.ps1` starts the replay job (`retail-dwh replay`, same image as the pipeline). It writes the next day as a **full daily extract** to `raw/extracts/<YYYY-MM-DD>/`: the tables as they stood at the end of that day, then `_ready.json` with the day's numbers.
-- "As they stood" means no future facts. Orders appear on their purchase day, and their approval, shipping and delivery appear on the days they happened, with the status rolled back to match. Reviews appear when written. Customers, products and sellers appear with their first order. Geolocation and the category translation are reference data, delivered once in the base extract.
-- `_ready.json` fires the Data Factory storage event trigger `TR_Raw_Extract_Ready`, which runs the pipeline. The job reads, for each file, the newest extract that has a `_ready.json`, so a half-written extract is never read.
-- Earlier extracts are never changed, so `raw` stays append-only. The 9 original files at the top of `raw` are kept as the original landing; they are read only while no extract exists.
-
-Check: an extract dated after the last activity (29 Oct 2018) reproduces the full archive. All 5 curated tables are identical to a run on `archive.zip`.
-
-## Components
-
-| Component | Implementation | Runs where |
+| Component | Role | Why this choice |
 |---|---|---|
-| Raw ingestion | `azure/upload_raw.ps1` (one-time, SHA256-verified) | Team PC → ADLS |
-| Simulated shop feed | `src/retail_dwh/replay.py`, command `retail-dwh replay`, started by `azure/replay_next_day.ps1` | Azure Container Apps job `caj-depi-retail-replay` |
-| Processing, quality, star schema | `src/retail_dwh` (pandas), image `retail-pipeline`, command `retail-dwh run-lake` | Azure Container Apps job (1 vCPU, 2 GiB, serverless) |
-| Scheduling and orchestration | Data Factory `PL_Retail_EndToEnd` (concurrency 1) + triggers `TR_Raw_Extract_Ready` (extract landed) and `TR_Daily_0200_UTC` (safety net) | Azure |
-| Cloud validation | `scripts/validate_azure_curated.py` (18 checks) | Reads ADLS |
-| Warehouse load | Data Factory, inside the same pipeline, only when curated changed (or `scripts/load_warehouse.py`) | Azure |
-| Development cycle | `run_local.ps1`, `scripts/orchestrate.py`, `azure/sync_lake_to_adls.ps1` | Team PC |
-| Warehouse | Azure SQL Database serverless, schemas `dw`, `rpt`, `stg` | Azure |
-| Analytics | `sql/11` on the warehouse; `sql/09` with DuckDB over ADLS | Azure SQL / team PC |
-| Spark processing | `databricks/notebooks` (Delta, partitioned, Z-ordered) | Azure Databricks (blocked) |
-| Monitoring | Log Analytics `log-depi-retail` (job console logs + Data Factory runs); run, rule and drift history in `audit`; `dw.LoadAudit`; alert blobs | Azure |
+| Lakehouse `lh_retail` | One store for files and Delta tables | Spark, the SQL endpoint and Power BI all read the same Delta files; nothing is copied between systems |
+| `raw` (Files) | The extracts exactly as delivered | Never changed, so any day can be processed again |
+| `nb_ingest` (Spark) | raw → processed: trim, type, record file order | Separates "can we read it" from "is it valid"; each layer can be rerun alone |
+| `processed` (Delta, Files) | Typed copy of the newest extract | Input of the quality gate; not exposed to analysts |
+| `nb_transform` (Spark) | 38 rules, quarantine, star schema, checks, MERGE | All business logic in one place, on an engine that scales |
+| `curated` (Delta, Tables) | The star schema | What SQL and Power BI read |
+| Audit tables | Run log, rule results, quarantined rows | Operations can query the history in SQL and chart it |
+| Pipeline `pl_daily` | Runs the three steps in order, on a schedule | One place to see, retry and schedule the daily load |
+| SQL analytics endpoint | T-SQL over the Delta tables | Analysts use SQL; no separate warehouse to load |
+| Power BI (Direct Lake) | The sales report | Reads the Delta tables directly; shows a new day as soon as it is published |
 
-## Azure resources
+Spark does all the processing so that the same code serves 100 thousand or 100 million order lines. At today's volume a single machine would be faster; the design is for the shop's growth.
 
-| Resource | Name | Region |
+## Source contract
+
+Each night the shop delivers a **full extract**: every table as it stood at the end of the day, as CSV with a header row, in `Files/raw/extracts/<YYYY-MM-DD>/`. The file names are Olist's (`olist_orders_dataset.csv`, …). `_ready.json` is written **last**; an extract without it is incomplete and ignored. Reference data that rarely changes (`olist_geolocation_dataset.csv`, `product_category_name_translation.csv`) comes only with the first, base extract.
+
+In production the export would be a Data Factory Copy activity from the shop's database into the same folder; the simulator (`nb_shop_export`, using `src/retail_dwh/replay.py`) writes exactly what such a copy would. It never leaks the future: deliveries, reviews and status changes after the day are removed and each order's status rolled back to what it was that evening.
+
+## Processing
+
+### Ingest (raw → processed)
+
+The newest complete extract is read with Spark (multi-line CSV, so review comments with line breaks stay intact). Strings are trimmed and empty strings become null; timestamps, integers and decimals are typed. Two columns are added: `_source_row` (file order, needed by the keep-first duplicate rule) and `_extract_date`. Each table is written as Delta with overwrite, read back, and its row count compared with the file. Reference files are processed once and kept until a new version arrives.
+
+### Transform (processed → curated)
+
+1. **Quality gate.** 38 rules ([DATA_QUALITY.md](DATA_QUALITY.md)) run in a fixed order; each rule sees only rows that passed the earlier ones, so every rejected row has one reason. CRITICAL and HIGH failures are removed, WARN failures kept and flagged; all go to `dq_quarantine`.
+2. **Star schema** ([DATA_MODEL.md](DATA_MODEL.md)). Surrogate keys are **stable**: a customer, product or seller already in the curated table keeps its key, a new one gets the next number. Dim Date covers every day from the first to the last purchase.
+3. **Checks before publishing.** Keys unique, no orphan foreign keys, grain unique, order lines reconcile (processed = fact + rejected), total sales reconcile. Any CRITICAL rule or failed check stops the run: nothing is written and the report keeps showing the last good day.
+4. **Publish with MERGE.** Each curated table is merged on its natural key: new rows inserted, rows whose values changed updated (an order that shipped today), identical rows untouched. Running the same day twice therefore changes nothing, and Delta's operation metrics give the day's change counts. The first load, or `full_refresh = True`, rebuilds the tables instead.
+5. **Layout.** Fact Sales is partitioned by `year` and `month` and Z-ordered by `product_key` after each load, so queries that filter on a period or a product read fewer files.
+6. **Run log.** One row per run in `pipeline_runs` (also for failed runs), with the change counts.
+
+Delta commits each table atomically, but not several tables together. Because every check runs before the first write, a run either publishes all five tables or none, unless the write itself fails midway; rerunning the day then completes it, since MERGE is idempotent.
+
+## Lakehouse layout
+
+| Path | Format | Written by |
 |---|---|---|
-| Resource group | `rg-depi-retail-dev` | n/a |
-| Storage account (ADLS Gen2) | `depiretaildata2026` | UAE North |
-| Data Factory | `adf-depi-retail-2026` | UAE North |
-| SQL server (Entra ID only) | `sql-depi-retail-2026` | Spain Central |
-| SQL database (serverless GP_S_Gen5_1, auto-pause 15 min) | `sqldb-depi-retail` | Spain Central |
-| Databricks workspace (Premium, no NAT gateway) | `dbw-depi-retail` | UAE North |
-| Databricks access connector | `dbac-depi-retail` | UAE North |
-| Container registry (Basic, no admin user) | `acrdepiretail2026` | UAE North |
-| Container Apps environment (WorkloadProfiles, Consumption profile only) | `cae-depi-retail` | UAE North |
-| Container Apps job (manual trigger, started by Data Factory) | `caj-depi-retail-pipeline` | UAE North |
-| Container Apps job (manual trigger, the simulated shop) | `caj-depi-retail-replay` | UAE North |
-| Log Analytics workspace (30-day retention) | `log-depi-retail` | UAE North |
-| Budgets (50 USD) | resource group and subscription | n/a |
+| `Files/source/` | CSV | the shop (simulated) |
+| `Files/libs/` | the package wheel | setup (used by the simulator) |
+| `Files/raw/extracts/<day>/` | CSV + `_ready.json` | the shop export |
+| `Files/processed/<entity>/` | Delta | `nb_ingest` |
+| `Tables/dim_*`, `Tables/fact_sales` | Delta | `nb_transform` |
+| `Tables/pipeline_runs`, `dq_results`, `dq_quarantine` | Delta | `nb_transform` |
 
-The subscription only allows austriaeast, belgiumcentral, denmarkeast, spaincentral and uaenorth. UAE North refuses new SQL servers, so SQL is in Spain Central; Databricks is offered only in UAE North. The subscription also refuses ACR Tasks (`az acr build`), so the image is built with Docker in WSL and pushed by `azure/deploy_pipeline_job.ps1`.
+## Security
 
-## Lake layout
+- Everyone signs in with their Microsoft Entra ID account; there are no keys, passwords or connection strings in the code or the workspace.
+- Workspace roles separate duties: the data team are **Members** or **Contributors** (edit notebooks, run the pipeline); analysts get **Viewer**, or only the report and read access to the SQL endpoint through item sharing, so they cannot change data or code.
+- Data is encrypted at rest and in transit by OneLake.
 
-| Container | Path | Content |
-|---|---|---|
-| `source` | `<original file>.csv` | The full Olist dataset: the simulated shop's system, read only by the replay job |
-| `raw` | `<original file>.csv` | The 9 original source files, never modified |
-| `raw` | `extracts/<YYYY-MM-DD>/<original file>.csv`, `_ready.json` | Full daily extracts from the replay; append-only |
-| `processed` | `<entity>/data.parquet` | Cleaned and typed entities (Python pipeline job) |
-| `processed` | `delta/<entity>/` | Delta tables written by NB_01 (once Spark runs) |
-| `curated` | `<table>/data.parquet` | `dim_product`, `dim_customer`, `dim_store`, `dim_date`, `fact_sales` |
-| `curated` | `delta/<table>/` | Delta star schema written by NB_02 (fact partitioned by year, month) |
-| `audit` | `reports/`, `runs/`, `quarantine/`, `state/`, `latest/` | Pipeline evidence written by the job (`latest/run_manifest.json` is the newest run) |
-| `audit` | `adf/runs/`, `alerts/adf_*.json`, `adf/last_warehouse_load.json` | Data Factory success records, failure alerts, and the curated run last loaded into SQL |
-| `audit` | `orchestration/`, `alerts/` | Logs and alerts from the PC orchestrator (development) |
-| `audit` | `databricks/` | Spark quality results, quarantine and counts (once Spark runs) |
+## Monitoring
 
-## Data model
+- **Monitor** (Fabric): every pipeline and notebook run with status, duration and output.
+- `pipeline_runs`: status, rules, failures and change counts per run; `dq_results`: every rule's result per run, so a rule whose failure rate creeps up is visible; `dq_quarantine`: the rows themselves.
+- A failed notebook fails the pipeline run, which Monitor shows in red; an **On failure** path with an Outlook or Teams activity can notify the team.
 
-Star schema at **one row per order line** (`order_id + order_item_id`): Fact Sales with Dim Product, Dim Customer, Dim Store (seller) and Dim Date. See [DATA_DICTIONARY.md](DATA_DICTIONARY.md) and [STAR_SCHEMA.mmd](STAR_SCHEMA.mmd).
+Queries: [OPERATIONS.md](OPERATIONS.md).
 
-- `sales_amount` = item price; `freight_value` is separate.
-- Payments are never joined to the fact; they are compared with item totals at order level.
-- Surrogate keys are stable across runs; Dim Date is generated for the purchase-date range.
+## Cost
 
-## Identities and access
+The trial capacity is free for 60 days. A paid F2 capacity costs about 0.38 USD per hour while it is running (Spain Central list price, Dec 2026); runs consume its capacity rather than adding cost. A daily batch of a few minutes therefore suits a capacity that is paused outside working hours, or a shared capacity that other workloads also use.
 
-| Identity | Access |
-|---|---|
-| Team account (`az login`) | Development runs, deployment and tests; administers resources |
-| Pipeline job managed identity | Read `raw` only; write `processed`, `curated`, `audit`; pull its image (AcrPull). No SQL access |
-| Replay job managed identity | Read `source`; write `raw` (the only writer); pull its image. Nothing else |
-| Data Factory managed identity | Start and read the pipeline job (Container Apps Jobs Operator); read `curated`; write `audit`; SQL: write `stg`, execute the swap procedure; run Databricks notebooks |
-| Databricks access connector | Read `raw`; write `processed`, `curated`, `audit` |
-| Analyst | Read `curated` only (container-scoped role); SQL role `analyst_reader` on `rpt` |
+## History
 
-No keys or passwords are stored anywhere. Details: [MONITORING_AND_SECURITY.md](MONITORING_AND_SECURITY.md).
-
-## Diagram files
-
-- [`architecture.drawio`](architecture.drawio): editable diagram of the deployed architecture.
-- The Project Guide ([PROJECT_GUIDE.html](PROJECT_GUIDE.html)) contains the same diagram with status annotations.
+The Phase 1 plan used Azure Synapse Analytics, which the Azure for Students subscription refuses in every allowed region. A second iteration rebuilt the platform from separate Azure services; it ran, but Spark could not reach the lake. Fabric, Synapse's successor, provides all layers in one workspace with Spark reading the lakehouse directly. Both earlier designs are in [`archive/`](../archive).

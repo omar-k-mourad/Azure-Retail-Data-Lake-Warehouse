@@ -1,135 +1,91 @@
-# DEPI Cloud Retail Data Platform
+# DEPI Retail Data Platform
 
-A batch data platform for retail analytics on Azure, built for the DEPI Data Engineering graduation project (Phase 1 Documentation v1.1). It takes the Olist Brazilian e-commerce dataset (9 CSV files) from an immutable raw zone in Azure Data Lake Storage Gen2 to a star schema in an Azure SQL warehouse, with data-quality gates, monitoring and least-privilege security along the way.
+A daily batch platform for retail analytics on **Microsoft Fabric**, built for the DEPI Data Engineering graduation project. Each night the shop delivers an extract of its order system; Spark checks it against 38 data-quality rules, builds a star schema and merges it into Delta tables that analysts query in SQL and managers read in Power BI. A broken delivery is stopped before it reaches the report.
 
-**Status (1 Dec 2026):** runs entirely in Azure, by itself. When the shop's daily extract lands in `raw`, Data Factory starts the Python pipeline as a Container Apps job that writes `processed`, `curated` and `audit` directly in ADLS, then loads the warehouse when curated changed. No PC is involved. Olist is historical, so a replay job plays the shop: the warehouse starts at 31 Jul 2018 and each replay delivers the next day of August 2018. The Databricks Spark notebooks are written but cannot yet read the lake (see [docs/DELIVERY_STATUS.md](docs/DELIVERY_STATUS.md)).
+## The scenario
+
+[Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) is a Brazilian e-commerce marketplace whose public dataset covers about 100,000 orders from 2016 to 2018 in nine tables. Because the data is historical, a simulator plays the shop: the platform starts with the history up to **31 Jul 2018** and then receives **August 2018 one day at a time**, each day exactly as the shop's system would have exported it that night.
+
+## Architecture
 
 ```mermaid
 flowchart LR
-  S0[(source<br/>shop system)] --> RJ[Replay job<br/>one day per run]
-  RJ -->|daily extract| R[(ADLS raw<br/>append-only)]
-  R -->|_ready.json event| T([Event trigger<br/>+ daily 02:00 UTC])
-  T --> F[Azure Data Factory<br/>orchestration]
-  F -->|start + wait| P[Container Apps job<br/>Python pipeline<br/>clean · 38 DQ rules · star schema]
-  R --> P
-  P --> PR[(ADLS processed)]
-  P --> C[(ADLS curated<br/>star schema)]
-  P --> AU[(ADLS audit<br/>runs · quarantine · alerts)]
-  C -->|copy + atomic swap,<br/>only when changed| W[(Azure SQL warehouse<br/>dw · rpt · stg)]
-  W --> Q[Analysts · 14 queries]
-  C --> D[DuckDB over ADLS]
-  P -. logs .-> LA[(Log Analytics)]
-  F -. run history .-> LA
-  R -. blocked: lake access .-> S[Databricks notebooks<br/>NB_01–NB_03]
+  EXP[Shop export<br/>simulated] --> RAW[(raw<br/>daily extracts<br/>CSV)]
+  RAW --> ING[nb_ingest<br/>Spark]
+  ING --> PRO[(processed<br/>Delta)]
+  PRO --> TRN[nb_transform<br/>Spark<br/>38 rules · star schema<br/>checks · MERGE]
+  TRN --> CUR[(curated<br/>star schema<br/>Delta tables)]
+  TRN --> AUD[(audit<br/>runs · rule results<br/>quarantine)]
+  CUR --> SQL[SQL analytics endpoint<br/>views · 14 queries]
+  CUR --> BI[Power BI<br/>Direct Lake]
 ```
 
-## Key results
+Everything runs in one Fabric workspace: a lakehouse for files and Delta tables, two Spark notebooks, a pipeline that runs them every night, the SQL analytics endpoint and a Power BI report. Spark, SQL and Power BI read the same Delta files, so nothing is copied between systems.
 
-| Area | Result | Evidence |
-|---|---|---|
-| Fact Sales | 112,650 rows at order-line grain; 0 rejected | `data/lake/reports/reconciliation.json` |
-| Data quality | 38 rules; 0 CRITICAL/HIGH failures; 223 rows flagged by 4 WARN rules | `data/lake/reports/quality_results.csv` |
-| Curated layer in Azure | 18/18 grain, key and orphan checks | `reports/azure_validation/` |
-| Warehouse | 11/11 checks; total sales 13,591,643.70 = curated | `reports/warehouse/` |
-| Orchestration | Whole flow in Azure on a daily schedule (Data Factory + Container Apps job); first load 246 s, unchanged-data run 84 s with the load skipped; copy-failure and job-failure tests both alert and keep the warehouse | `reports/adf/`, `audit/adf/`, Log Analytics |
-| Cloud processing | Same output as the local pipeline: identical curated content hash, 0 rows changed, 14 s per run | `audit/runs/` |
-| Analytics | 14 queries; all under 0.65 s on the warehouse, under 10 s over ADLS | `reports/analytics/` |
-| Security | 13/13 positive and negative access tests | `reports/security/` |
-| Simulated live feed | Base extract (history to 31 Jul 2018) + one day per replay; an extract after the last day reproduces the full archive exactly | `raw/extracts/`, `audit/runs/` |
-| Tests | 28/28 pass | `pytest -q` |
+| Design choice | Reason |
+|---|---|
+| Spark for all processing | The same code scales from 100 thousand to 100 million order lines |
+| Layers raw → processed → curated | Raw is never changed, so any day can be reprocessed; each step can be rerun alone |
+| Quality gate and checks before publishing | A broken extract never reaches the report; the last good day stays visible |
+| `MERGE` into curated | A real incremental load: new rows inserted, changed orders updated, reruns change nothing |
+| Stable surrogate keys | A customer, product or seller keeps its key for good, so reports and relationships stay valid |
+| Audit as tables | Runs, rule results and quarantined rows can be queried and charted like any other data |
 
-## Repository layout
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Results
+
+| | |
+|---|---|
+| Star schema | Fact Sales at order-line grain: 105,401 lines at 31 Jul 2018, then a few hundred per day (1 Aug: 347 new lines, 691 updated as orders moved on) |
+| Data quality | 38 rules; 0 rows rejected; 4 WARN rules flag 174 rows for review |
+| Correctness | The Spark star schema equals the tested reference implementation row for row, on the base load and on an incremental day; a rerun changes nothing; a faulty delivery is stopped and the redelivery goes through |
+| Analytics | 4 reporting views, 14 business questions in T-SQL, a Power BI report |
+| Cost | Runs on the free Fabric trial capacity; a paid F2 capacity would cost about 0.38 USD per hour while running |
+
+## Repository
 
 | Path | Contents |
 |---|---|
-| [`src/retail_dwh/`](src/retail_dwh) | The reference pipeline: CLI, ingestion, profiling, cleaning, quality engine, star schema, monitoring |
-| [`tests/`](tests) | 28 pytest tests |
-| [`config/`](config) | `data_quality_rules.yaml`, the readable catalogue of the 38 rules |
-| [`scripts/`](scripts) | Orchestrator, Azure validation, warehouse loader, analytics runner, security tests, Data Factory and Databricks runners ([README](scripts/README.md)) |
-| [`sql/`](sql) | Analytics queries (DuckDB and T-SQL) and the Azure SQL warehouse DDL ([README](sql/README.md)) |
-| [`adf/`](adf) | Data Factory pipelines, linked services, datasets and the daily trigger as deployed ([README](adf/README.md)) |
-| [`fabric/`](fabric) | The same platform on Microsoft Fabric: lakehouse, two notebooks, a pipeline, SQL views, Power BI; set up on the website ([README](fabric/README.md)) |
-| [`Dockerfile`](Dockerfile) | Image of the pipeline job (`retail-dwh run-lake`) |
-| [`databricks/`](databricks) | PySpark notebooks NB_01–NB_03 ([README](databricks/README.md)) |
-| [`azure/`](azure) | PowerShell for deployment of the cloud job, raw upload, lake sync, budgets and analyst access ([README](azure/README.md)) |
-| [`docs/`](docs) | Architecture, data dictionary, quality, operations, security, requirements traceability, status ([index](docs/README.md)) |
-| [`reports/`](reports) | Evidence from Azure runs ([README](reports/README.md)) |
-| [`data/`](data) | Source archive and the local copy of the lake (not committed) ([README](data/README.md)) |
-| [`archive/`](archive) | The original Synapse design and superseded documents, kept for reference ([README](archive/README.md)) |
+| [`fabric/`](fabric) | The platform: notebooks, SQL views and queries, and the setup guide |
+| [`docs/`](docs) | Architecture, data model, data quality, operations, testing, requirements |
+| [`src/retail_dwh/`](src/retail_dwh) | The shop simulator and the reference implementation the Spark notebooks are tested against |
+| [`tests/`](tests) | Unit tests of the reference package and end-to-end tests of the notebooks on local Spark |
+| [`config/`](config) | The data-quality rule catalogue |
+| [`data/`](data) | Where the Olist archive goes (not committed) |
+| [`archive/`](archive) | Earlier designs: Azure Synapse (planned) and separate Azure services (built, then replaced) |
 
-## Quick start
+## Getting started
 
-Requirements: Windows with PowerShell, Python 3.11, and the Olist archive at `data\source\archive.zip`. The cloud steps also need the Azure CLI (`winget install -e --id Microsoft.AzureCLI`) and access to the project's Azure for Students subscription.
+1. Download the Olist dataset from Kaggle as `data/source/archive.zip`.
+2. Set up the Fabric workspace: [fabric/README.md](fabric/README.md).
+3. Run the tests locally:
 
-### 1. Set up once
+   ```powershell
+   py -3.11 -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+   .\.venv\Scripts\python.exe -m pytest -q
+   ```
 
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev,analytics]" mssql-python azure-identity
-```
-
-A virtual environment only works on the machine that created it. If `.venv` was copied from another PC, delete it and create it again.
-
-### 2. Run locally (no Azure)
-
-```powershell
-.\run_local.ps1                                   # install, run the pipeline, run the tests
-.\.venv\Scripts\python.exe scripts\run_analytics.py --source local
-```
-
-Expected: status `SUCCESS`, 112,650 fact rows, 28 tests passed, 14 queries OK. Running the pipeline again without `--force` gives `SKIPPED_NO_CHANGE`.
-
-### 3. Run in Azure
-
-The platform runs by itself whenever a daily extract lands, and every day at 02:00 UTC. To deliver the next day of data and watch the platform react, or to run it now:
-
-```powershell
-az login                                                          # choose the Azure for Students account
-.\azure\replay_next_day.ps1                                       # the shop delivers the next day → pipeline starts on its own
-.\azure\replay_next_day.ps1 -Reset                                # back to 31 Jul 2018 (rehearsals)
-.\.venv\Scripts\python.exe scripts\run_adf_pipeline.py            # job (raw → curated in ADLS) → warehouse load if changed
-.\.venv\Scripts\python.exe scripts\run_analytics.py --source warehouse
-.\.venv\Scripts\python.exe scripts\security_test.py
-```
-
-To deploy a code change: `.\azure\deploy_pipeline_job.ps1` (builds the image with Docker in WSL; see [azure/README.md](azure/README.md)).
-
-Full procedures, failure handling and the demo checklist are in [docs/OPERATIONS_RUNBOOK.md](docs/OPERATIONS_RUNBOOK.md).
+   The notebook tests on local Spark also need Java 17 and `pip install -e ".[dev,spark]"`; see [docs/TESTING.md](docs/TESTING.md).
 
 ## Modelling decisions
 
-1. Fact Sales grain is **one row per `order_id + order_item_id`**.
-2. `sales_amount` is the item price; `freight_value` is kept separate.
-3. Olist has sellers, not physical stores, so **Dim Store is a seller dimension**. State this limitation in the presentation.
-4. Payments are **not** joined to the fact (an order can have several items and several payments). They are compared with item totals at order level in a diagnostic report.
-5. Surrogate keys are **stable across runs**: existing members keep their key, new members get max + 1.
-6. Optional lifecycle dates and missing product attributes are not treated as errors.
+1. Fact Sales has one row per **order line** (`order_id + order_item_id`).
+2. Sales amount is the item price; freight is a separate measure.
+3. Payments are **not** joined to the fact: an order can have several items and several payments.
+4. Olist has sellers, not physical stores, so Dim Store is a **seller** dimension.
 
-Details: [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+## Documentation
 
-## Platform substitutions
+- [Architecture](docs/ARCHITECTURE.md): components, source contract, processing, security, monitoring, cost
+- [Data model](docs/DATA_MODEL.md): the star schema, keys, audit tables, views
+- [Data quality](docs/DATA_QUALITY.md): the 38 rules, severities, checks, results
+- [Operations](docs/OPERATIONS.md): daily run, monitoring queries, failures, demo
+- [Testing](docs/TESTING.md)
+- [Requirements traceability](docs/REQUIREMENTS_TRACEABILITY.md): every Phase 1 requirement and where it is met
+- [Changelog](CHANGELOG.md)
 
-The Phase 1 plan used Azure Synapse Analytics. The Azure for Students subscription refuses Synapse in every allowed region, so each Synapse service was replaced by its closest allowed equivalent:
+## History
 
-| Planned | Built as |
-|---|---|
-| Synapse Spark | The tested Python pipeline (pandas) as an Azure Container Apps job, plus Azure Databricks notebooks (ready; lake access pending) |
-| Synapse Pipelines + Monitor | Azure Data Factory with a daily trigger + Monitor and Log Analytics |
-| Dedicated SQL pool | Azure SQL Database, serverless |
-| Serverless SQL over the lake | DuckDB reading ADLS with Entra ID |
-
-Evidence and reasoning: [docs/DELIVERY_STATUS.md](docs/DELIVERY_STATUS.md) and the Project Guide ([docs/PROJECT_GUIDE.html](docs/PROJECT_GUIDE.html)).
-
-## Security
-
-- No credentials are stored in the repository. Every tool signs in with Entra ID (`az login` or managed identities).
-- `.env` is ignored; `.env.example` contains resource names only.
-- Storage roles are scoped to individual containers; the SQL server accepts Entra ID logins only.
-
-See [docs/MONITORING_AND_SECURITY.md](docs/MONITORING_AND_SECURITY.md).
-
-## Further reading
-
-- [docs/PROJECT_GUIDE.html](docs/PROJECT_GUIDE.html): every decision and change, with the Phase 1 scorecard.
-- [docs/DEPI_Repository_Guide_and_Discussion_Prep.docx](docs/DEPI_Repository_Guide_and_Discussion_Prep.docx): a detailed walkthrough of this repository with discussion questions and answers.
-- [CHANGELOG.md](CHANGELOG.md): what changed and when.
+The Phase 1 design used Azure Synapse Analytics, which the Azure for Students subscription refuses in every allowed region. A second version rebuilt the platform from separate Azure services (Container Apps, Data Factory, Azure SQL, Databricks); it ran end to end, but Spark could not reach the lake. Microsoft Fabric, the successor to Synapse, provides all of it in one workspace. Both earlier versions are in [`archive/`](archive).

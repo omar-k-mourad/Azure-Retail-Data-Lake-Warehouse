@@ -12,7 +12,7 @@ dist/
 .coverage
 htmlcov/
 
-# Secrets: never commit; .env.example holds placeholders only
+# Secrets: never commit
 .env
 
 # Data: the source archive and the local lake are regenerated on each machine
@@ -21,8 +21,8 @@ data/source/*
 data/lake/
 
 # Temporary files
-reports/generated/
-reports/azure_validation/downloaded/
+archive/azure_version/reports/generated/
+archive/azure_version/reports/azure_validation/downloaded/
 *.log
 ~$*
 .DS_Store

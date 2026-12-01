@@ -8,7 +8,7 @@ from .io import extract_archive
 from .profiling import profile_archive
 from .pipeline import run, run_pipeline
 
-# Exit codes are consumed by scripts/orchestrate.py, CI and the Container Apps job
+# Exit codes let schedulers and CI tell success, quality failures and errors apart
 # (a non-zero exit marks the job execution Failed, which Data Factory turns into an alert).
 EXIT_OK = 0
 EXIT_ERROR = 1

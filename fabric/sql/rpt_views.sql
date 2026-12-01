@@ -1,6 +1,5 @@
 -- Business views on the lakehouse SQL analytics endpoint (the Fabric "warehouse").
--- Same views as the Azure SQL version (sql/10_azure_sql_warehouse.sql), but they read the
--- Delta tables written by nb_pipeline directly: no staging tables, no copy, no swap.
+-- They read the curated Delta tables written by nb_transform directly: no copy, always current.
 -- Run in: lakehouse lh_retail -> SQL analytics endpoint -> New SQL query.
 -- If the editor rejects GO, select one block at a time and press Run.
 

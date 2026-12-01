@@ -1,144 +1,77 @@
-# fabric: the platform on Microsoft Fabric
+# fabric: setting up the platform
 
-The same retail platform as the Azure version (branch `python-package-migration-and-monitoring`), rebuilt on Microsoft Fabric. Fabric is Microsoft's successor to Synapse: the lake, Spark, pipelines, the warehouse and Power BI live in one workspace, with one sign-in and no infrastructure to manage.
+Everything the Fabric workspace needs, and how to set it up through the Fabric website (about 45 minutes). What the platform does and why it is built this way: [README](../README.md) and [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md).
 
-The Python package (`src/retail_dwh`: 38 quality rules, quarantine, star schema, stable keys, replay) is **unchanged**. Only where it runs changes.
-
-## What it looks like
-
-```mermaid
-flowchart LR
-  subgraph W[Fabric workspace: DEPI Retail Fabric]
-    subgraph LH[Lakehouse lh_retail]
-      SRC[(Files/source<br/>the shop: full Olist)]
-      RAW[(Files/raw/extracts/day<br/>append-only)]
-      PR[(Files/processed)]
-      CU[(Files/curated)]
-      AU[(Files/audit<br/>runs · rules · quarantine)]
-      T[(Tables: 4 dims + fact_sales<br/>Delta)]
-    end
-    P1[nb_replay<br/>next day] --> P2[nb_pipeline<br/>38 rules · star schema]
-    PL([pl_daily<br/>pipeline + schedule]) --> P1
-    SQL[SQL analytics endpoint<br/>rpt views]
-    BI[Power BI report<br/>Direct Lake]
-  end
-  SRC --> P1 --> RAW --> P2
-  P2 --> PR & CU & AU
-  P2 --> T
-  T --> SQL
-  T --> BI
-```
-
-| Azure version | Fabric version |
+| File | Becomes |
 |---|---|
-| Storage account, 5 containers, role assignments | One lakehouse `lh_retail` (folders under `Files`) |
-| Container Apps job + Docker image + registry + WSL build | Notebook `nb_pipeline` loads the package from one uploaded file |
-| Replay job + `replay_next_day.ps1` | Notebook `nb_replay` |
-| Data Factory pipeline, event trigger, daily trigger | Pipeline `pl_daily` (two notebook steps) with a schedule |
-| Azure SQL + 5 copies + swap procedure + firewall | SQL analytics endpoint over the Delta tables: no copy |
-| Log Analytics + audit files | Fabric Monitor + the same audit files |
-| No dashboard | Power BI report on the star schema |
-| Databricks Spark (blocked) | Spark is built in: `nb_pipeline` writes the Delta tables with it |
+| `notebooks/nb_shop_export.ipynb` | Python notebook: the simulated shop export (not part of the platform) |
+| `notebooks/nb_ingest.ipynb` | Spark notebook: raw → processed |
+| `notebooks/nb_transform.ipynb` | Spark notebook: quality gate, star schema, checks, publish |
+| `sql/rpt_views.sql` | The reporting views on the SQL analytics endpoint |
+| `sql/analytics_queries.sql` | The 14 business questions |
+| `sql/explore_raw.sql` | Spark SQL to look at a delivered extract before processing (run in a notebook `%%sql` cell) |
 
-## Set it up (website only, about 30 minutes)
+You also need, from your PC: `data\source\archive.zip` (the Olist dataset, 43 MB) and the package file `dist\depi_retail_data_platform-1.0.0-py3-none-any.whl`, which the shop simulator uses (build it with `.\.venv\Scripts\python.exe -m pip wheel . --no-deps -w dist`).
 
-Have these files ready on your PC:
+## 1. Capacity and workspace
 
-| File | Where it is |
+1. Sign in at <https://app.fabric.microsoft.com>. Profile picture → **Start trial** (60 days, free).
+2. **Workspaces** → **+ New workspace** → `DEPI Retail Fabric` → **Advanced** → License mode **Trial** → choose **your own** trial capacity → **Apply**.
+
+The capacity list can include other people's trials (`Trial-<start time>-…`). Use only yours: it is listed under gear → **Admin portal** → **Capacity settings** → **Trial**.
+
+## 2. Lakehouse
+
+1. **+ New item** → **Lakehouse** → `lh_retail`.
+2. Under **Files**, create the folders `libs` and `source` (**…** → **New subfolder**).
+3. Upload the `.whl` to `libs` and `archive.zip` to `source` (**…** → **Upload** → **Upload files**). Check that `archive.zip` shows about 43 MB. If the browser upload times out on a slow connection, the *OneLake file explorer* app for Windows uploads in the background.
+
+## 3. Notebooks
+
+1. Workspace → **Import** → **Notebook** → **From this computer** → the three `.ipynb` files.
+2. Open each notebook and attach the lakehouse: left panel → **Add data items** → **Existing lakehouse** → `lh_retail`. Each notebook needs this.
+3. In `nb_shop_export` and `nb_transform`, the first code cell must show the label **Parameters** (if not: **…** on the cell → **Toggle parameter cell**).
+4. `nb_shop_export` is a **Python** notebook (Home toolbar shows *Python 3.11*); the other two are **PySpark**. Save each.
+
+## 4. First load, by hand
+
+Run each notebook with **Run all**, in this order, and close it before the next one (each open notebook holds Spark capacity):
+
+| Notebook | Expected at the end |
 |---|---|
-| `archive.zip` (43 MB) | `data\source\archive.zip` |
-| `depi_retail_data_platform-1.0.0-py3-none-any.whl` (28 KB) | `dist\` (rebuild with `.\.venv\Scripts\python.exe -m pip wheel . --no-deps -w dist`) |
-| `nb_replay.ipynb`, `nb_pipeline.ipynb` | `fabric\notebooks\` |
-| `rpt_views.sql` | `fabric\sql\` |
+| `nb_shop_export` | `Extract 2018-07-31 (base) delivered …` (the first run also unpacks `archive.zip`) |
+| `nb_ingest` | a table of 9 entities, each `loaded`, file rows = processed rows (customers 92,909; order_items 105,401) |
+| `nb_transform` | 38 rules: 34 pass, 4 WARN; every check `[PASS]`; `SUCCESS: extract 2018-07-31 published, 105,401 order lines` |
 
-### 1. Start the free trial
+The lakehouse **Tables** now hold `dim_customer`, `dim_date`, `dim_product`, `dim_store`, `fact_sales` (the star schema) and `dq_results`, `dq_quarantine`, `pipeline_runs` (the audit tables).
 
-1. Open <https://app.fabric.microsoft.com> and sign in with your university account.
-2. Profile picture (top right) → **Start trial** (it may say *Start Power BI trial*) → confirm.
-3. Check: the profile now shows **Trial status** with days left.
+## 5. The daily pipeline
 
-If the button gives an error, the university has turned trials off: stop here and use the Azure version.
+1. **+ New item** → **Data pipeline** → `pl_daily`.
+2. Add three **Notebook** activities and link each to the next with **On success** (the green tick):
 
-### 2. Create the workspace
+   | Activity | Notebook | Settings |
+   |---|---|---|
+   | `Shop export (simulated)` | `nb_shop_export` | base parameters as filled in (`days` 1, `reset` false, `base_date` 2018-07-31) |
+   | `Ingest` | `nb_ingest` | **General** → Retry `2`, Retry interval `120` |
+   | `Transform` | `nb_transform` | base parameter `run_id`, type String, value **Add dynamic content** → `@pipeline().RunId`; `full_refresh` false; **General** → Retry `2`, Retry interval `120` |
 
-1. Left bar → **Workspaces** → **+ New workspace**.
-2. Name: `DEPI Retail Fabric`.
-3. **Advanced** → License mode: **Trial** (or *Fabric capacity*) → pick **your own** trial capacity → **Apply**.
+   The retries cover the trial capacity's Spark limit: when the previous step's Spark session is still closing, a new one can be refused (HTTP 430) for a minute.
+3. **Save** → **Run**. All three turn green in about 5 minutes. The report and SQL views show the new day.
+4. **Schedule** → daily, e.g. 03:00 → **Apply** (optional; for the demo, press **Run**).
 
-The list can show other people's trial capacities (`Trial-<start time UTC>-…`). Do not use them: their owners control them and their jobs share the compute. Yours is listed under gear → **Admin portal** → **Capacity settings** → **Trial**. If *Trial* cannot be selected, the trial did not come with a capacity: stop and check step 1.
+## 6. SQL analytics endpoint
 
-### 3. Create the lakehouse and upload the files
+`lh_retail` → switch **Lakehouse** to **SQL analytics endpoint** (top right) → **New SQL query**:
 
-1. In the workspace: **+ New item** → **Lakehouse** → name `lh_retail` → **Create**.
-2. In the explorer on the left, next to **Files**: **…** → **New subfolder** → `libs`. Again → `source`.
-3. On `libs`: **…** → **Upload** → **Upload files** → the `.whl` file.
-4. On `source`: **…** → **Upload** → **Upload files** → `archive.zip` (a few minutes on a slow connection). Check that it shows about 43 MB, not 0 B.
+1. Paste and run `sql/rpt_views.sql` (creates schema `rpt` and four views; if `GO` is rejected, run one block at a time).
+2. `sql/analytics_queries.sql` holds the 14 business questions; select one and press **Run**.
 
-**If the upload times out** (slow connection): copy the 9 CSVs from the Azure version's `source` container instead; inside Microsoft's network this takes seconds. On the PC, create a read-only link that expires after two days:
+## 7. Power BI
 
-```powershell
-$exp = (Get-Date).ToUniversalTime().AddDays(2).ToString("yyyy-MM-ddTHH:mmZ")
-az storage container generate-sas --account-name depiretaildata2026 --name source --permissions rl --expiry $exp --auth-mode login --as-user -o tsv
-```
-
-Then, in `nb_replay` (after step 4), add a temporary first code cell, paste the printed token into `SAS`, run only that cell (Shift+Enter) and **delete the cell** so the token is not saved:
-
-```python
-import os, shutil, urllib.request
-
-SAS = "PASTE_HERE"
-URL = "https://depiretaildata2026.blob.core.windows.net/source"
-DEST = "/lakehouse/default/Files/source"
-NAMES = ["olist_customers_dataset.csv", "olist_geolocation_dataset.csv", "olist_order_items_dataset.csv",
-         "olist_order_payments_dataset.csv", "olist_order_reviews_dataset.csv", "olist_orders_dataset.csv",
-         "olist_products_dataset.csv", "olist_sellers_dataset.csv", "product_category_name_translation.csv"]
-
-os.makedirs(DEST, exist_ok=True)
-for name in NAMES:
-    with urllib.request.urlopen(f"{URL}/{name}?{SAS.lstrip('?')}") as src, open(f"{DEST}/{name}", "wb") as out:
-        shutil.copyfileobj(src, out, 8 << 20)
-    print(f"{name}: {os.path.getsize(f'{DEST}/{name}'):,} bytes")
-```
-
-`nb_replay` then finds the 9 files and does not need `archive.zip`.
-
-### 4. Import and attach the notebooks
-
-1. Back in the workspace: **Import** → **Notebook** → **From this computer** → select both `.ipynb` files.
-2. Open `nb_replay`. In the left panel: **Add data items** (or **Lakehouses** → **Add**) → **Existing lakehouse** → `lh_retail`. Check that the left panel now shows `lh_retail` with **Tables** and **Files**. Each notebook needs this; a notebook without it fails with `Package not found in Files/libs`.
-3. The first code cell should show the label **Parameters**. If not: hover it → **…** → **Toggle parameter cell**.
-4. Do the same for `nb_pipeline`.
-
-### 5. First run, by hand
-
-1. `nb_replay` → **Run all**. Expected: `Extract 2018-07-31 (base) landed …`, 92,909 orders and 105,401 order lines. The first run also unpacks `archive.zip` into `Files/source`. The first Spark start takes up to a minute.
-2. `nb_pipeline` → **Run all**. Expected: `"status": "SUCCESS"`, 38 rules, 4 WARN failures, `Delta tables published`, `fact_sales` 105,401 rows, latest sale date 2018-07-31.
-3. Open `lh_retail`: **Tables** now lists `dim_customer`, `dim_date`, `dim_product`, `dim_store`, `fact_sales`.
-
-### 6. The pipeline
-
-`nb_replay` is a **Python notebook** (no Spark), so only `nb_pipeline` needs a Spark session. The trial capacity allows few Spark sessions at a time; with both on Spark the second step failed with `TooManyRequestsForCapacity` (HTTP 430). If `nb_replay` opens as *PySpark*, switch it in the **Home** toolbar to **Python 3.11** and save.
-
-1. Workspace → **+ New item** → **Data pipeline** → name `pl_daily`.
-2. **Activities** → **Notebook**. In **General** name it `Replay next day`. In **Settings**: notebook `nb_replay`. **Base parameters** fill themselves from the notebook's Parameters cell (`days` 1, `reset` false, `base_date` 2018-07-31): keep them. Leave **Session tag** empty.
-3. Add a second **Notebook** activity: name `Process and publish`, notebook `nb_pipeline` (parameter `force` false). Leave **Session tag** empty.
-4. Drag the green tick (**On success**) from `Replay next day` to `Process and publish`.
-5. Close open notebooks (or **Stop session** in them) so they do not hold Spark capacity, then **Save** → **Run**. Both activities turn green in the output panel (about 2–4 minutes).
-
-If `Process and publish` fails with `Package not found in Files/libs`, `lh_retail` is not attached to `nb_pipeline`: open it, attach the lakehouse in the left panel (step 4), save, run again.
-6. Optional: **Schedule** → On, daily, a time → **Apply**. For the demo you can leave it off and press **Run** yourself.
-
-### 7. The warehouse views
-
-1. Open `lh_retail` → top right switch **Lakehouse** to **SQL analytics endpoint**.
-2. **New SQL query** → paste `fabric/sql/rpt_views.sql` → **Run**. (If `GO` is rejected, select one block at a time and run it.)
-3. Check: `SELECT TOP 10 * FROM rpt.vw_monthly_sales_by_store_category ORDER BY revenue DESC;`
-
-### 8. The Power BI report
-
-1. In the SQL analytics endpoint (or the lakehouse): **New semantic model** → name `sm_retail` → select the 5 tables → **Confirm**.
-2. Open the model → **Open data model**. Drag to create 4 relationships (many-to-one), each from `fact_sales` to a dimension: `product_key`, `customer_key`, `store_key`, `date_key`.
-3. Select `fact_sales` → **New measure**, once per line:
+1. In the SQL analytics endpoint: **New semantic model** → `sm_retail` → select the five star-schema tables.
+2. **Open data model**: four relationships from `fact_sales` (many) to each dimension (one), single direction, on `product_key`, `customer_key`, `store_key`, `date_key`.
+3. Measures on `fact_sales`:
 
    ```
    Total Sales = SUM(fact_sales[sales_amount])
@@ -147,31 +80,17 @@ If `Process and publish` fails with `Package not found in Files/libs`, `lh_retai
    Latest Sale Date = MAX(dim_date[full_date])
    ```
 
-4. **New report**. Suggested page:
-   - cards: Total Sales, Orders, Avg Order Value, Latest Sale Date;
-   - line chart: `dim_date[full_date]` (by month) × Total Sales;
-   - bar chart: `dim_product[product_category_name_english]` × Total Sales (top 10);
-   - bar chart: `dim_customer[customer_state]` × Orders;
-   - table: `fact_sales[order_status]` × Orders.
-5. **Save** as `Retail Sales`.
+4. Model **Settings** → **Refresh** → turn on **Keep your Direct Lake data up to date**.
+5. **New report** `Retail Sales`: cards for the four measures (display units *None*), revenue by day, by category, by customer state, orders by status.
 
-The report reads the Delta tables directly (Direct Lake), so after each pipeline run it shows the new day: refresh the page.
+## Running it
 
-## Demo: a new day arrives
+| Task | How |
+|---|---|
+| Deliver and process the next day | Run `pl_daily` (or wait for the schedule) |
+| Process the current day again | Run `nb_ingest`, then `nb_transform`: nothing changes (the load is idempotent) |
+| Rehearsal: back to 31 Jul 2018 | `nb_shop_export` with `reset = True`; then `nb_ingest`; then `nb_transform` with `full_refresh = True`. Set both parameters back. |
+| See what happened | **Monitor** (every pipeline and notebook run), the table `pipeline_runs`, and the queries in [docs/OPERATIONS.md](../docs/OPERATIONS.md) |
+| A run failed | Open the failed activity in Monitor; the notebook output names the rule or check. Nothing was published, so the report still shows the last good day. |
 
-1. Before: the report shows Latest Sale Date **31/07/2018**; in the SQL endpoint run the last query of `rpt_views.sql`.
-2. `pl_daily` → **Run**. Show the two activities running; open `Replay next day`'s output (the day's numbers: 311 orders placed, 296 shipped, 258 delivered on 1 Aug).
-3. When both are green: refresh the report (Latest Sale Date 01/08/2018, more sales and orders), rerun the SQL query, and open `Files/audit/latest/run_manifest.json` (38 rules, the change summary: 347 sale lines inserted, 691 updated).
-4. The first week of August: 1 Aug 311 orders, 2 Aug 302, 3 Aug 314, 4 Aug 245, 5 Aug 276. Weekdays show every kind of change.
-
-**Rehearsals:** open `nb_replay`, set `reset = True` in the Parameters cell, **Run all**, then run `nb_pipeline` (the tables go back to 31 Jul). Set `reset` back to `False`.
-
-## Monitoring
-
-- **Monitor** (left bar): every pipeline and notebook run with status, duration and output.
-- `Files/audit`: run manifests (`latest/run_manifest.json`, `runs/<run>/`), rule results and history, quarantine, drift alerts. The same evidence as the Azure version.
-- A CRITICAL quality failure raises an error in `nb_pipeline`, so the pipeline run fails and the tables keep their last good version.
-
-## Cost
-
-The trial capacity is free for 60 days. Nothing here runs unless a notebook or the pipeline runs. After the trial, a paid capacity (F2, about 0.36 USD an hour) would have to be paused when not in use.
+**Cost:** the trial capacity is free for 60 days. A paid F2 capacity costs about 0.38 USD per hour while it is running, so it would be paused outside working hours.

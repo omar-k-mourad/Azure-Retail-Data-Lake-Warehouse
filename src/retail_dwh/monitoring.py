@@ -11,7 +11,7 @@ import pandas as pd
 
 from .lake import Lake
 
-# Thresholds are deliberately simple and documented in docs/MONITORING_AND_SECURITY.md.
+# Thresholds are deliberately simple; see docs/DATA_QUALITY.md.
 ROW_COUNT_CHANGE_ALERT_PCT = 10.0      # |delta| of a curated table vs previous published run
 FAILURE_RATE_INCREASE_ALERT_PP = 1.0   # percentage-point increase of a rule's failure rate
 
