@@ -17,6 +17,25 @@ def profile_dataframe(df: pd.DataFrame, entity: str) -> dict:
         ],
     }
 
+def entity_name(filename: str) -> str:
+    return filename.replace("olist_", "").replace("_dataset.csv", "").replace(".csv", "")
+
+
+def profile_frames(frames: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame, dict[str, dict]]:
+    """Profile already-loaded source files: (summary table, per-entity profiles)."""
+    summaries, profiles = [], {}
+    for filename, df in frames.items():
+        entity = entity_name(filename)
+        p = profile_dataframe(df, entity)
+        profiles[entity] = p
+        summaries.append({
+            "entity": entity, "file": filename, "rows": p["row_count"],
+            "columns": p["column_count"],
+            "total_nulls": sum(c["null_count"] for c in p["columns"]),
+        })
+    return pd.DataFrame(summaries), profiles
+
+
 def profile_archive(extracted: dict[str, Path], output_dir: str | Path) -> pd.DataFrame:
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)

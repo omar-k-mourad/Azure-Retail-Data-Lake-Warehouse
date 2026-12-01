@@ -2,6 +2,23 @@
 
 Newest first. Requirement IDs refer to the DEPI Phase 1 Documentation v1.1. The reasons behind each change are explained in [docs/PROJECT_GUIDE.html](docs/PROJECT_GUIDE.html).
 
+## 1 Dec 2026: simulated live feed and event-driven runs
+
+- Olist is historical, so a replay now plays the shop. The full dataset moved into a new `source` container (the shop's system). `retail-dwh replay` (`src/retail_dwh/replay.py`), run as the Container Apps job `caj-depi-retail-replay`, writes one **full daily extract** per call to `raw/extracts/<YYYY-MM-DD>/`, then `_ready.json`. The base extract holds the history to 31 Jul 2018; August 2018 is released one day at a time. Each extract shows the data as it stood at the end of its day: no deliveries, reviews or answers from the future, and the order status rolled back to match.
+- The pipeline job reads, for each file, the newest complete extract (`sources.LakeRawSource`); with no extracts it reads the original files as before. An extract dated after the last activity reproduces the full archive exactly (all 5 curated tables identical).
+- Data Factory: new storage event trigger `TR_Raw_Extract_Ready` runs `PL_Retail_EndToEnd` when `_ready.json` lands; the daily trigger stays as a safety net. The pipeline's concurrency is now 1, so runs queue instead of overlapping. Resource provider `Microsoft.EventGrid` registered.
+- `azure/replay_next_day.ps1` releases the next day (or `-Reset` to 31 Jul 2018) and follows the triggered pipeline run; `azure/deploy_pipeline_job.ps1` creates the replay job, the `source` container, its roles (read `source`, write `raw`) and the event trigger.
+- Tests: 28/28 (new `tests/test_replay.py`: the as-of cut, newest-extract reading, half-written extracts ignored, reset, end of data).
+
+## 30 Nov 2026: processing moved to Azure, daily schedule, central logs
+
+- The pipeline now runs in Azure as a Container Apps job (`caj-depi-retail-pipeline`, image `retail-pipeline` in `acrdepiretail2026`). It reads the 9 CSVs in the `raw` container in place (read-only role) and writes `processed`, `curated` and `audit` directly; no PC, no download, no sync. Output is identical to the local pipeline (same curated content hash, 0 rows changed).
+- New storage layer `src/retail_dwh/lake.py` (fsspec: local folder or ADLS) and sources `src/retail_dwh/sources.py` (local archive or raw zone); new command `retail-dwh run-lake`; `run_pipeline()` and the local layout are unchanged. `fsspec` is a core dependency; `adlfs` and `azure-identity` are the `azure` extra.
+- Data Factory `PL_Retail_EndToEnd` now orchestrates the whole flow: start the job, wait, fail on a bad job status, then load the warehouse only when curated changed (`force_warehouse_load` overrides). `dw.LoadAudit.source` records which curated run was loaded. New dataset `DS_AuditJson`; new trigger `TR_Daily_0200_UTC` (started).
+- Monitoring: Log Analytics workspace `log-depi-retail` receives the job's console output and Data Factory pipeline, activity and trigger runs.
+- `azure/deploy_pipeline_job.ps1` deploys all of it (registry, image, environment, job, roles, Data Factory, diagnostics) and can be re-run. ACR Tasks are refused on this subscription, so the image is built with Docker in WSL (`Dockerfile`).
+- Tests: 24/24 (the atomic-publish test now injects the failure through the storage layer).
+
 ## 28 Nov 2026: repository clean-up and documentation
 
 - Moved the Synapse design (notebooks, pipeline, Bicep, SQL 01–08, old diagram) to `archive/synapse_design/`, and superseded documents and early evidence to `archive/`.

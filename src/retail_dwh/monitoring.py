@@ -7,9 +7,9 @@ failures, rising failure rates) is detected even when no rule fails outright.
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import pandas as pd
+
+from .lake import Lake
 
 # Thresholds are deliberately simple and documented in docs/MONITORING_AND_SECURITY.md.
 ROW_COUNT_CHANGE_ALERT_PCT = 10.0      # |delta| of a curated table vs previous published run
@@ -25,34 +25,31 @@ RUN_HISTORY_COLUMNS = [
 ]
 
 
-def _append_csv(path: Path, frame: pd.DataFrame, columns: list[str] | None = None) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if columns is not None:
-        frame = frame.reindex(columns=columns)
-    frame.to_csv(path, mode="a", header=not path.exists(), index=False)
+REPORTS = "reports"  # folder in the audit zone
 
 
-def append_run_history(reports_dir: Path, record: dict) -> None:
-    _append_csv(reports_dir / "run_history.csv", pd.DataFrame([record]), RUN_HISTORY_COLUMNS)
+def append_run_history(lake: Lake, record: dict) -> None:
+    frame = pd.DataFrame([record]).reindex(columns=RUN_HISTORY_COLUMNS)
+    lake.append_csv(frame, "audit", f"{REPORTS}/run_history.csv")
 
 
-def append_quality_history(reports_dir: Path, results: pd.DataFrame) -> None:
+def append_quality_history(lake: Lake, results: pd.DataFrame) -> None:
     if not results.empty:
-        _append_csv(reports_dir / "quality_history.csv", results)
+        lake.append_csv(results, "audit", f"{REPORTS}/quality_history.csv")
 
 
-def _last_published_run(reports_dir: Path) -> pd.Series | None:
-    path = reports_dir / "run_history.csv"
-    if not path.exists():
+def _last_published_run(lake: Lake) -> pd.Series | None:
+    rel = f"{REPORTS}/run_history.csv"
+    if not lake.exists("audit", rel):
         return None
-    history = pd.read_csv(path)
+    history = lake.read_frame("audit", rel)
     published = history[history["curated_published"].astype(str).str.lower() == "true"]
     return None if published.empty else published.iloc[-1]
 
 
-def detect_drift(reports_dir: Path, current_counts: dict[str, int], results: pd.DataFrame) -> dict:
+def detect_drift(lake: Lake, current_counts: dict[str, int], results: pd.DataFrame) -> dict:
     """Compare the current run with the last published run and return alerts."""
-    previous = _last_published_run(reports_dir)
+    previous = _last_published_run(lake)
     report: dict = {
         "baseline_run_id": None,
         "row_count_change_alert_pct": ROW_COUNT_CHANGE_ALERT_PCT,
@@ -80,9 +77,9 @@ def detect_drift(reports_dir: Path, current_counts: dict[str, int], results: pd.
                 f"{table}: row count changed {delta_pct:+.2f}% ({before} -> {rows})"
             )
 
-    quality_path = reports_dir / "quality_history.csv"
-    if quality_path.exists() and not results.empty:
-        history = pd.read_csv(quality_path)
+    quality_rel = f"{REPORTS}/quality_history.csv"
+    if lake.exists("audit", quality_rel) and not results.empty:
+        history = lake.read_frame("audit", quality_rel)
         base = history[history["run_id"] == previous["run_id"]].set_index("rule_id")
         for _, row in results.iterrows():
             rule = row["rule_id"]

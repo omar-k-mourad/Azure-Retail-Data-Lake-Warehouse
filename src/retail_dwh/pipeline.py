@@ -2,22 +2,19 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import hashlib
-import json
-from pathlib import Path
-import shutil
+from io import BytesIO
 import uuid
 
 import pandas as pd
-import pyarrow.parquet as pq
 
 from .config import ENTITIES
-from .io import extract_archive, read_csv, write_frame
+from .lake import Lake
 from .monitoring import (
     append_quality_history,
     append_run_history,
     detect_drift,
 )
-from .profiling import profile_archive
+from .profiling import entity_name, profile_frames
 from .quality import (
     DataQualityEngine,
     date_is_valid,
@@ -52,50 +49,25 @@ ORDER_STATUSES = {
     "canceled", "unavailable",
 }
 PAYMENT_TYPES = {"credit_card", "boleto", "voucher", "debit_card", "not_defined"}
-STATE_FILE = Path("state") / "pipeline_state.json"
+STATE_FILE = "state/pipeline_state.json"  # audit zone
+LATEST_MANIFEST = "latest/run_manifest.json"  # audit zone; read by Data Factory
 
 
 # ---------------------------------------------------------------------------
-# helpers
+# helpers (all I/O goes through the Lake: a local folder or ADLS Gen2)
 # ---------------------------------------------------------------------------
 
-def _write_json(path: Path, payload: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
-
-
-def _read_json(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def _table_file(directory: Path) -> Path | None:
-    for suffix in (".parquet", ".csv"):
-        candidate = directory / f"data{suffix}"
-        if candidate.exists():
-            return candidate
+def _table_file(lake: Lake, zone: str, table: str) -> str | None:
+    for suffix in ("parquet", "csv"):
+        rel = f"{table}/data.{suffix}"
+        if lake.exists(zone, rel):
+            return rel
     return None
 
 
-def _read_table(directory: Path) -> pd.DataFrame | None:
-    path = _table_file(directory)
-    if path is None:
-        return None
-    return pd.read_parquet(path) if path.suffix == ".parquet" else pd.read_csv(path, low_memory=False)
-
-
-def _count_rows(path: Path) -> int:
-    """Read back a written file and count its rows (independent of the in-memory frame)."""
-    if path.suffix == ".parquet":
-        return int(pq.ParquetFile(path).metadata.num_rows)
-    return int(len(pd.read_csv(path, low_memory=False)))
+def _read_table(lake: Lake, zone: str, table: str) -> pd.DataFrame | None:
+    rel = _table_file(lake, zone, table)
+    return None if rel is None else lake.read_frame(zone, rel)
 
 
 def _content_hash(frame: pd.DataFrame) -> str:
@@ -104,40 +76,40 @@ def _content_hash(frame: pd.DataFrame) -> str:
     return hashlib.sha256(hashed.tobytes()).hexdigest()
 
 
-def _write_entity(frame: pd.DataFrame, directory: Path, file_format: str) -> Path:
+def _write_entity(lake: Lake, frame: pd.DataFrame, entity: str, file_format: str) -> str:
     # Remove a stale file in the other format so readers never pick up old data.
-    for stale in directory.glob("data.*"):
-        stale.unlink()
-    return write_frame(frame, directory / "data", file_format)
+    for stale in lake.glob("processed", f"{entity}/data.*"):
+        if stale != f"{entity}/data.{file_format}":
+            lake.remove("processed", stale)
+    return lake.write_frame(frame, "processed", f"{entity}/data", file_format)
 
 
-def _publish_curated(tables: dict[str, pd.DataFrame], curated_root: Path,
-                     file_format: str, run_id: str) -> dict[str, Path]:
-    """Write all curated tables to a staging folder, then swap them in.
+def _publish_curated(lake: Lake, tables: dict[str, pd.DataFrame],
+                     file_format: str, run_id: str) -> dict[str, str]:
+    """Write all curated tables to a staging folder, then promote them.
 
     If writing any table fails, the staging folder is discarded and the previously
     published curated layer is left untouched (no partially published star schema).
+    Promotion overwrites one file per table (each overwrite is atomic in ADLS and on
+    disk), so readers never see a half-written file.
     """
-    staging = curated_root / f"_staging_{run_id}"
-    if staging.exists():
-        shutil.rmtree(staging)
+    staging = f"_staging_{run_id}"
+    lake.remove("curated", staging, recursive=True)
     try:
         for name, frame in tables.items():
-            write_frame(frame, staging / name / "data", file_format)
+            lake.write_frame(frame, "curated", f"{staging}/{name}/data", file_format)
     except Exception:
-        shutil.rmtree(staging, ignore_errors=True)
+        lake.remove("curated", staging, recursive=True)
         raise
     published = {}
     for name in tables:
-        target = curated_root / name
-        backup = curated_root / f"_previous_{name}_{run_id}"
-        if target.exists():
-            target.rename(backup)
-        (staging / name).rename(target)
-        if backup.exists():
-            shutil.rmtree(backup)
-        published[name] = _table_file(target)
-    shutil.rmtree(staging, ignore_errors=True)
+        target = f"{name}/data.{file_format}"
+        lake.copy("curated", f"{staging}/{target}", target)
+        for stale in lake.glob("curated", f"{name}/data.*"):
+            if stale != target:
+                lake.remove("curated", stale)
+        published[name] = target
+    lake.remove("curated", staging, recursive=True)
     return published
 
 
@@ -269,24 +241,28 @@ def _reference_rules():
 
 
 # ---------------------------------------------------------------------------
-# main entry point
+# main entry points
 # ---------------------------------------------------------------------------
 
 def run_pipeline(archive: str, output: str, file_format: str = "parquet",
                  force: bool = False, incremental: bool = True) -> dict:
-    """Run RAW -> PROCESSED -> CURATED.
+    """Run on a local archive into a local lake folder (development and tests)."""
+    from .sources import ZipSource
+    return run(ZipSource(archive), Lake.local(output), file_format, force, incremental)
 
-    * Idempotent: if the source archive is byte-identical to the last published run
-      and the curated layer exists, the run is recorded as SKIPPED_NO_CHANGE and no
-      data is rewritten (use ``force=True`` to reprocess anyway).
+
+def run(source, lake: Lake, file_format: str = "parquet",
+        force: bool = False, incremental: bool = True) -> dict:
+    """Run RAW -> PROCESSED -> CURATED from ``source`` into ``lake``.
+
+    * Idempotent: if the source is byte-identical to the last published run and the
+      curated layer exists, the run is recorded as SKIPPED_NO_CHANGE and no data is
+      rewritten (use ``force=True`` to reprocess anyway).
     * Incremental-safe: surrogate keys of previously published natural keys are kept
       stable; new members receive new keys; a per-table change summary is reported.
-    * Fail-safe: curated tables are published atomically and only when no CRITICAL
-      rule fails; otherwise the last-known-good curated layer stays in place.
+    * Fail-safe: curated tables are published only when no CRITICAL rule fails;
+      otherwise the last-known-good curated layer stays in place.
     """
-    output = Path(output)
-    output.mkdir(parents=True, exist_ok=True)
-    reports_dir = output / "reports"
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "_" + uuid.uuid4().hex[:8]
     started = datetime.now(timezone.utc)
     history = {"run_id": run_id, "started_at_utc": started.isoformat()}
@@ -295,9 +271,11 @@ def run_pipeline(archive: str, output: str, file_format: str = "parquet",
         completed = datetime.now(timezone.utc)
         manifest["completed_at_utc"] = completed.isoformat()
         manifest["duration_seconds"] = round((completed - started).total_seconds(), 2)
-        run_dir = output / "runs" / run_id
-        _write_json(run_dir / "run_manifest.json", manifest)
-        _write_json(output / "run_manifest.json", manifest)
+        manifest["source"] = source.description
+        manifest["lake"] = lake.description
+        lake.write_json("audit", f"runs/{run_id}/run_manifest.json", manifest)
+        lake.write_json("audit", "run_manifest.json", manifest)
+        lake.write_json("audit", LATEST_MANIFEST, manifest)
         history.update({k: manifest.get(k) for k in manifest if k in {
             "status", "archive_sha256", "rule_count", "failed_rule_count",
             "critical_failed_rule_count", "high_failed_rule_count", "warn_failed_rule_count",
@@ -305,34 +283,33 @@ def run_pipeline(archive: str, output: str, file_format: str = "parquet",
         history["completed_at_utc"] = manifest["completed_at_utc"]
         history["duration_seconds"] = manifest["duration_seconds"]
         history["curated_published"] = bool(manifest.get("curated_published", False))
-        append_run_history(reports_dir, history)
+        append_run_history(lake, history)
         return manifest
 
     try:
-        archive_path = Path(archive)
-        if not archive_path.exists():
-            raise FileNotFoundError(f"Archive not found: {archive_path}")
-        archive_sha = _sha256(archive_path)
-        history["archive_sha256"] = archive_sha
-        state = _read_json(output / STATE_FILE)
-        curated_present = all(_table_file(output / "curated" / t) for t in CURATED_TABLES)
+        # "archive_sha256" keeps its historical name: it is the source fingerprint
+        # (the archive's SHA-256, or a SHA-256 over the raw-zone files).
+        source_sha = source.fingerprint()
+        history["archive_sha256"] = source_sha
+        state = lake.read_json("audit", STATE_FILE)
+        curated_present = all(_table_file(lake, "curated", t) for t in CURATED_TABLES)
 
         if (not force and curated_present
-                and state.get("last_published", {}).get("archive_sha256") == archive_sha):
+                and state.get("last_published", {}).get("archive_sha256") == source_sha):
             return finish({
                 "run_id": run_id,
                 "started_at_utc": started.isoformat(),
                 "status": "SKIPPED_NO_CHANGE",
-                "archive_sha256": archive_sha,
+                "archive_sha256": source_sha,
                 "format": file_format,
                 "curated_published": False,
                 "curated_publish_allowed": False,
                 "current_curated_run_id": state["last_published"]["run_id"],
-                "note": "Source archive is identical to the last published run; nothing was rewritten. Use --force to reprocess.",
+                "note": "Source is identical to the last published run; nothing was rewritten. Use --force to reprocess.",
             })
 
-        manifest = _process(archive_path, archive_sha, output, file_format, run_id,
-                            started, incremental, state, history)
+        manifest = _process(source, source_sha, lake, file_format, run_id,
+                            started, incremental, history)
         return finish(manifest)
     except Exception as exc:  # recorded for monitoring, then re-raised
         finish({
@@ -349,25 +326,32 @@ def run_pipeline(archive: str, output: str, file_format: str = "parquet",
         raise
 
 
-def _process(archive_path: Path, archive_sha: str, output: Path, file_format: str,
-             run_id: str, started: datetime, incremental: bool, state: dict,
-             history: dict) -> dict:
-    reports_dir = output / "reports"
-    extracted = extract_archive(archive_path, output / "raw")
-    missing = [filename for filename in ENTITIES.values() if filename not in extracted]
+def _process(source, source_sha: str, lake: Lake, file_format: str,
+             run_id: str, started: datetime, incremental: bool, history: dict) -> dict:
+    files = source.read_files()
+    missing = [filename for filename in ENTITIES.values() if filename not in files]
     if missing:
-        raise ValueError(f"Required source files missing from archive: {missing}")
+        raise ValueError(f"Required source files missing from {source.description}: {missing}")
 
-    profile_archive(extracted, reports_dir / "profiling")
+    if source.lands_in_raw:  # a local archive lands in raw; the cloud raw zone is never written
+        for filename, data in files.items():
+            lake.write_bytes("raw", f"{entity_name(filename)}/{filename}", data)
+    raw_frames = {name: pd.read_csv(BytesIO(data), low_memory=False) for name, data in files.items()}
+    profile_summary, profiles = profile_frames(raw_frames)
+    for entity, profile in profiles.items():
+        lake.write_json("audit", f"reports/profiling/{entity}_profile.json", profile)
+    lake.write_csv(profile_summary, "audit", "reports/profiling/profile_summary.csv")
+
     raw_rows: dict[str, int] = {}
     processed_rows: dict[str, int] = {}
     source_frames: dict[str, pd.DataFrame] = {}
     for entity, filename in ENTITIES.items():
-        raw = read_csv(extracted[filename])
+        raw = raw_frames[filename]
         raw_rows[entity] = int(len(raw))
         source_frames[entity] = clean_entity(entity, raw)
-        written = _write_entity(source_frames[entity], output / "processed" / entity, file_format)
-        processed_rows[entity] = _count_rows(written)
+        written = _write_entity(lake, source_frames[entity], entity, file_format)
+        processed_rows[entity] = lake.count_rows("processed", written)
+    del raw_frames, files
 
     dq = DataQualityEngine(run_id)
     rejects: list[pd.DataFrame] = []
@@ -386,7 +370,7 @@ def _process(archive_path: Path, archive_sha: str, output: Path, file_format: st
     previous_curated = {}
     if incremental:
         for table in CURATED_TABLES:
-            frame = _read_table(output / "curated" / table)
+            frame = _read_table(lake, "curated", table)
             if frame is not None:
                 previous_curated[table] = frame
     previous_keys = {
@@ -428,27 +412,23 @@ def _process(archive_path: Path, archive_sha: str, output: Path, file_format: st
     curated_tables = {**dims, "fact_sales": fact}
     critical_failed = dq.has_critical_failures()
     publish_allowed = not critical_failed and not fact.empty
-    published_files: dict[str, Path] = {}
+    published_files: dict[str, str] = {}
     if publish_allowed:
-        published_files = _publish_curated(curated_tables, output / "curated", file_format, run_id)
+        published_files = _publish_curated(lake, curated_tables, file_format, run_id)
 
     # Quarantine: latest copy + immutable per-run copy.
     quarantine = pd.concat(rejects, ignore_index=True, sort=False) if rejects else pd.DataFrame(
         columns=["dq_run_id", "dq_entity", "dq_rule_id", "dq_rule_name",
                  "dq_failure_reason", "dq_severity", "dq_action"])
-    quarantine_path = output / "quarantine" / "rejected_records.csv"
-    quarantine_path.parent.mkdir(parents=True, exist_ok=True)
-    quarantine.to_csv(quarantine_path, index=False)
-    run_dir = output / "runs" / run_id
-    run_dir.mkdir(parents=True, exist_ok=True)
-    quarantine.to_csv(run_dir / "rejected_records.csv", index=False)
+    quarantine_rel = "quarantine/rejected_records.csv"
+    run_dir = f"runs/{run_id}"
+    lake.write_csv(quarantine, "audit", quarantine_rel)
+    lake.write_csv(quarantine, "audit", f"{run_dir}/rejected_records.csv")
 
     results = dq.results_frame()
-    reports_dir.mkdir(parents=True, exist_ok=True)
-    quality_path = reports_dir / "quality_results.csv"
-    results.to_csv(quality_path, index=False)
-    results.to_csv(output / "quality_results.csv", index=False)  # compatibility copy
-    results.to_csv(run_dir / "quality_results.csv", index=False)
+    lake.write_csv(results, "audit", "reports/quality_results.csv")
+    lake.write_csv(results, "audit", "quality_results.csv")  # compatibility copy
+    lake.write_csv(results, "audit", f"{run_dir}/quality_results.csv")
 
     # ---------------- cross-layer reconciliation ----------------
     def action_count(entity: str, action: str) -> int:
@@ -475,7 +455,8 @@ def _process(archive_path: Path, archive_sha: str, output: Path, file_format: st
     curated_rows = {}
     curated_checks = []
     for table, frame in curated_tables.items():
-        rows_on_disk = _count_rows(published_files[table]) if table in published_files else None
+        rows_on_disk = (lake.count_rows("curated", published_files[table])
+                        if table in published_files else None)
         curated_rows[table] = int(len(frame))
         entry = {"table": table, "rows_built": int(len(frame)), "rows_on_disk": rows_on_disk}
         if table in curated_source:
@@ -513,20 +494,20 @@ def _process(archive_path: Path, archive_sha: str, output: Path, file_format: st
         "note": "Raw rows are counted from the extracted CSVs, processed and curated rows are re-read from the written files. FLAGGED (WARN) rows stay in the flow; only REJECTED rows are removed.",
         "revenue_reconciliation": _revenue_reconciliation(clean["order_items"], clean["payments"]),
     }
-    _write_json(reports_dir / "reconciliation.json", reconciliation)
-    _write_json(output / "reconciliation.json", reconciliation)
-    pd.DataFrame(layer_rows).to_csv(reports_dir / "layer_reconciliation.csv", index=False)
+    lake.write_json("audit", "reports/reconciliation.json", reconciliation)
+    lake.write_json("audit", "reconciliation.json", reconciliation)
+    lake.write_csv(pd.DataFrame(layer_rows), "audit", "reports/layer_reconciliation.csv")
 
     # ---------------- change detection & drift monitoring ----------------
     change_summary = {
         table: _change_summary(previous_curated.get(table), frame, CURATED_NATURAL_KEYS[table])
         for table, frame in curated_tables.items()
     }
-    drift = detect_drift(reports_dir, curated_rows, results)
+    drift = detect_drift(lake, curated_rows, results)
     drift["run_id"] = run_id
-    _write_json(reports_dir / "quality_drift.json", drift)
-    _write_json(run_dir / "quality_drift.json", drift)
-    append_quality_history(reports_dir, results)
+    lake.write_json("audit", "reports/quality_drift.json", drift)
+    lake.write_json("audit", f"{run_dir}/quality_drift.json", drift)
+    append_quality_history(lake, results)
 
     summary = dq.summary()
     if critical_failed or fact.empty:
@@ -540,8 +521,8 @@ def _process(archive_path: Path, archive_sha: str, output: Path, file_format: st
 
     content_hashes = {t: _content_hash(f) for t, f in curated_tables.items()} if publish_allowed else {}
     if publish_allowed:
-        _write_json(output / STATE_FILE, {"last_published": {
-            "run_id": run_id, "archive_sha256": archive_sha, "format": file_format,
+        lake.write_json("audit", STATE_FILE, {"last_published": {
+            "run_id": run_id, "archive_sha256": source_sha, "format": file_format,
             "published_at_utc": datetime.now(timezone.utc).isoformat(),
             "curated_content_sha256": content_hashes}})
 
@@ -559,7 +540,7 @@ def _process(archive_path: Path, archive_sha: str, output: Path, file_format: st
         "run_id": run_id,
         "started_at_utc": started.isoformat(),
         "status": status,
-        "archive_sha256": archive_sha,
+        "archive_sha256": source_sha,
         "format": file_format,
         "entities": list(source_frames.keys()),
         **summary,
@@ -573,8 +554,8 @@ def _process(archive_path: Path, archive_sha: str, output: Path, file_format: st
         "change_summary": change_summary,
         "layer_reconciliation_passed": bool(layer_ok),
         "drift_alerts": drift["alerts"],
-        "quality_report": (reports_dir / "quality_results.csv").relative_to(output).as_posix(),
-        "quarantine_report": quarantine_path.relative_to(output).as_posix(),
-        "reconciliation_report": (reports_dir / "reconciliation.json").relative_to(output).as_posix(),
-        "drift_report": (reports_dir / "quality_drift.json").relative_to(output).as_posix(),
+        "quality_report": "reports/quality_results.csv",
+        "quarantine_report": quarantine_rel,
+        "reconciliation_report": "reports/reconciliation.json",
+        "drift_report": "reports/quality_drift.json",
     }

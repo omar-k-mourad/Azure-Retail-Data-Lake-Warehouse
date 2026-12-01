@@ -5,3 +5,8 @@ a20325fe-eac7-11f1-960c-08b4d2566390,Failed,2026-11-28T01:04:19.117634+00:00,202
 8e009450-eb1c-11f1-b16e-08b4d2566390,Succeeded,2026-11-28T11:12:12.151264+00:00,2026-11-28T11:14:01.868255+00:00,110,False,False,
 d5756710-eb1c-11f1-8546-08b4d2566390,Succeeded,2026-11-28T11:14:12.539329+00:00,2026-11-28T11:16:13.428829+00:00,121,False,False,
 2ee1721a-eb1d-11f1-9bed-08b4d2566390,Failed,2026-11-28T11:16:42.201557+00:00,2026-11-28T11:19:10.882354+00:00,149,True,False,Operation on target Fail_With_Handled_Error failed: DEPI pipeline failed; alert recorded at audit/alerts/adf_2ee1721a-eb1d-11f1-9bed-08b4d2566390.json
+1996c740-ece9-11f1-af40-08b4d2566390,Succeeded,2026-11-30T18:08:55.796774+00:00,2026-11-30T18:13:01.364364+00:00,246,False,False,
+bad3f6f7-ece9-11f1-939f-08b4d2566390,Succeeded,2026-11-30T18:13:25.783460+00:00,2026-11-30T18:14:49.815934+00:00,84,False,False,
+fb5e857a-ece9-11f1-9ce6-08b4d2566390,Failed,2026-11-30T18:15:14.084425+00:00,2026-11-30T18:18:47.531826+00:00,213,True,False,Operation on target Fail_With_Handled_Error failed: DEPI pipeline failed; alert recorded at audit/alerts/adf_fb5e857a-ece9-11f1-9ce6-08b4d2566390.json
+9f37d84a-ecea-11f1-ab8f-08b4d2566390,Failed,2026-11-30T18:19:49.667296+00:00,2026-11-30T18:24:10.316908+00:00,261,True,False,Operation on target Fail_Python_Job failed: Python pipeline job caj-depi-retail-pipeline-j6r1z9e ended with status Failed. Quality gate or processing failed; curated keeps the last good version. Details: audit/latest/run_manifest.json and the ContainerAppConsoleLogs table.
+72ae1931-eceb-11f1-84ed-08b4d2566390,Succeeded,2026-11-30T18:25:44.296189+00:00,2026-11-30T18:27:15.286322+00:00,91,False,False,

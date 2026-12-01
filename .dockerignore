@@ -1,0 +1,6 @@
+# Only pyproject.toml and src/ are needed in the image; keep the build context small.
+*
+!pyproject.toml
+!src/
+src/**/__pycache__
+src/**/*.egg-info

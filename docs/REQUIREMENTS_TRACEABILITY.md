@@ -17,8 +17,8 @@ Status as of 28 Nov 2026. "Met" means executed in Azure or on the real data, wit
 | FR-09 | External tables or views | `rpt` views in `sql/10` | Met | `reports/warehouse/` (4 views return rows) |
 | FR-10 | Load curated into a warehouse | Data Factory + `dw.usp_swap_from_staging`; `scripts/load_warehouse.py` | Met | `reports/warehouse/` (11/11), `dw.LoadAudit` |
 | FR-11 | Data-quality checks, logging, quarantine | `src/retail_dwh/quality.py`, `pipeline.py` | Met | 38 rules; `quality_results.csv`, quarantine, history |
-| FR-12 | Orchestrated pipeline | `adf/pipeline/PL_Retail_EndToEnd.json` | Met | 3/3 Data Factory runs (`reports/adf/`) |
-| FR-13 | Monitoring and a visible handled failure | Data Factory Monitor + failure branch; `scripts/orchestrate.py` alerts | Met | Failure demo run, `audit/alerts/` |
+| FR-12 | Orchestrated pipeline | `adf/pipeline/PL_Retail_EndToEnd.json` + triggers `TR_Raw_Extract_Ready` (event: daily extract landed) and `TR_Daily_0200_UTC`; processing as Container Apps job; simulated daily feed `retail-dwh replay` | Met | Whole flow in Azure, started by new data; 3/3 runs on 28 Nov, cloud-job runs on 30 Nov (`reports/adf/`), event-driven runs for the base extract and 1 Aug 2018 on 1 Dec (`audit/adf/runs/`) |
+| FR-13 | Monitoring and a visible handled failure | Data Factory Monitor + failure branches (job failure, load failure); Log Analytics `log-depi-retail` | Met | Copy-failure demo and job-failure test (30 Nov), `audit/alerts/` |
 | FR-14 | Role-based access | Container-scoped roles; `analyst_reader` SQL role; `azure/configure_analyst_acl.ps1` | Partly | 13/13 tests with a read-only credential; second-account test pending |
 | FR-15 | At least 10 analytical queries | `sql/09`, `sql/11` | Met | 14 queries, `reports/analytics/` |
 | FR-16 | Architecture diagram, folder docs, README | `README.md`, `docs/`, folder READMEs, `docs/architecture.drawio` | Met | This repository |
@@ -37,7 +37,7 @@ Status as of 28 Nov 2026. "Met" means executed in Azure or on the real data, wit
 | NFR-05 | README usable by a teammate | Met (pending walk-through) | `README.md`, [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) |
 | NFR-06 | Code in Git with reviews | Not met | Repository not yet pushed; CI workflow ready |
 | NFR-07, K10 | Within budget | Met | Under 3 USD spent; 50 USD alarms |
-| NFR-08 | Every run and DQ result logged | Met | Run, rule and drift history; `dw.LoadAudit`; Monitor |
+| NFR-08 | Every run and DQ result logged | Met | Run, rule and drift history in `audit`; `dw.LoadAudit`; Monitor; job and Data Factory logs in Log Analytics |
 | NFR-09 | Editable document sources | Met | Markdown, SQL, JSON, draw.io |
 | K3 | 0 orphans, unique keys | Met | 18/18; enforced foreign keys in SQL |
 | K4 | Counts and totals reconcile | Met | Raw = processed = curated = warehouse; 13,591,643.70 |

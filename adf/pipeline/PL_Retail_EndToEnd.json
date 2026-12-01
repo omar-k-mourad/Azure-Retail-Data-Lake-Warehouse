@@ -1,6 +1,7 @@
 {
   "properties": {
-    "description": "DEPI retail end-to-end: optional Databricks raw->processed->curated (run_spark), copy curated Parquet into Azure SQL staging, atomic swap into the warehouse, record success or a handled failure alert. Replaces synapse/pipelines/PL_Retail_EndToEnd.json.",
+    "description": "DEPI retail end-to-end, fully in Azure: Container Apps job runs the Python pipeline on ADLS (raw -> processed -> curated, 38 DQ rules, quarantine, drift) -> optional Databricks notebooks (run_spark) -> if curated changed: copy curated Parquet to Azure SQL staging and swap atomically -> record success or a handled failure alert. Started by TR_Raw_Extract_Ready (a daily extract landed in raw) and TR_Daily_0200_UTC; runs one at a time (concurrency 1).",
+    "concurrency": 1,
     "parameters": {
       "storage_account": {
         "type": "string",
@@ -13,9 +14,159 @@
       "run_spark": {
         "type": "string",
         "defaultValue": "false"
+      },
+      "python_job_id": {
+        "type": "string",
+        "defaultValue": "/subscriptions/a0dfb4b5-b3d9-479c-9ac2-c4a2bc57636d/resourceGroups/rg-depi-retail-dev/providers/Microsoft.App/jobs/caj-depi-retail-pipeline"
+      },
+      "force_warehouse_load": {
+        "type": "string",
+        "defaultValue": "false"
+      }
+    },
+    "variables": {
+      "job_status": {
+        "type": "String",
+        "defaultValue": "Running"
+      },
+      "warehouse_action": {
+        "type": "String",
+        "defaultValue": "not_run"
       }
     },
     "activities": [
+      {
+        "name": "Start_Python_Pipeline_Job",
+        "type": "WebActivity",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.00:05:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 30
+        },
+        "description": "Starts the Container Apps job that runs retail-dwh run-lake: raw -> processed -> curated in ADLS, quality gate, audit evidence.",
+        "typeProperties": {
+          "method": "POST",
+          "url": {
+            "value": "@concat('https://management.azure.com', pipeline().parameters.python_job_id, '/start?api-version=2024-03-01')",
+            "type": "Expression"
+          },
+          "body": "{}",
+          "turnOffAsync": true,
+          "authentication": {
+            "type": "MSI",
+            "resource": "https://management.azure.com/"
+          }
+        }
+      },
+      {
+        "name": "Wait_For_Python_Job",
+        "type": "Until",
+        "dependsOn": [
+          {
+            "activity": "Start_Python_Pipeline_Job",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "expression": {
+            "value": "@contains(createArray('Succeeded', 'Failed', 'Stopped', 'Degraded'), variables('job_status'))",
+            "type": "Expression"
+          },
+          "timeout": "0.00:45:00",
+          "activities": [
+            {
+              "name": "Pause_Before_Poll",
+              "type": "Wait",
+              "dependsOn": [],
+              "typeProperties": {
+                "waitTimeInSeconds": 15
+              }
+            },
+            {
+              "name": "Get_Job_Execution",
+              "type": "WebActivity",
+              "dependsOn": [
+                {
+                  "activity": "Pause_Before_Poll",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "policy": {
+                "timeout": "0.00:02:00",
+                "retry": 3,
+                "retryIntervalInSeconds": 15
+              },
+              "typeProperties": {
+                "method": "GET",
+                "url": {
+                  "value": "@concat('https://management.azure.com', pipeline().parameters.python_job_id, '/executions/', activity('Start_Python_Pipeline_Job').output.name, '?api-version=2024-03-01')",
+                  "type": "Expression"
+                },
+                "authentication": {
+                  "type": "MSI",
+                  "resource": "https://management.azure.com/"
+                }
+              }
+            },
+            {
+              "name": "Set_Job_Status",
+              "type": "SetVariable",
+              "dependsOn": [
+                {
+                  "activity": "Get_Job_Execution",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "typeProperties": {
+                "variableName": "job_status",
+                "value": {
+                  "value": "@activity('Get_Job_Execution').output.properties.status",
+                  "type": "Expression"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "Check_Python_Job_Succeeded",
+        "type": "IfCondition",
+        "dependsOn": [
+          {
+            "activity": "Wait_For_Python_Job",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "expression": {
+            "value": "@equals(variables('job_status'), 'Succeeded')",
+            "type": "Expression"
+          },
+          "ifFalseActivities": [
+            {
+              "name": "Fail_Python_Job",
+              "type": "Fail",
+              "dependsOn": [],
+              "typeProperties": {
+                "message": {
+                  "value": "@concat('Python pipeline job ', activity('Start_Python_Pipeline_Job').output.name, ' ended with status ', variables('job_status'), '. Quality gate or processing failed; curated keeps the last good version. Details: audit/latest/run_manifest.json and the ContainerAppConsoleLogs table.')",
+                  "type": "Expression"
+                },
+                "errorCode": "DEPI-PYTHON-JOB-FAILED"
+              }
+            }
+          ]
+        }
+      },
       {
         "name": "If_Run_Spark_Notebooks",
         "type": "IfCondition",
@@ -124,112 +275,108 @@
               ]
             }
           ]
-        }
-      },
-      {
-        "name": "Copy_DimDate_to_Staging",
-        "type": "Copy",
+        },
         "dependsOn": [
           {
-            "activity": "If_Run_Spark_Notebooks",
+            "activity": "Check_Python_Job_Succeeded",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Lookup_Curated_State",
+        "type": "Lookup",
+        "dependsOn": [
+          {
+            "activity": "Check_Python_Job_Succeeded",
             "dependencyConditions": [
               "Succeeded"
             ]
           }
         ],
         "policy": {
-          "timeout": "0.00:30:00",
+          "timeout": "0.00:05:00",
           "retry": 2,
-          "retryIntervalInSeconds": 30
+          "retryIntervalInSeconds": 20
         },
-        "inputs": [
-          {
-            "referenceName": "DS_CuratedParquet",
-            "type": "DatasetReference",
-            "parameters": {
-              "table": "dim_date"
-            }
-          }
-        ],
-        "outputs": [
-          {
-            "referenceName": "DS_SqlStaging",
-            "type": "DatasetReference",
-            "parameters": {
-              "tableName": "DimDate"
-            }
-          }
-        ],
         "typeProperties": {
           "source": {
-            "type": "ParquetSource",
+            "type": "JsonSource",
             "storeSettings": {
-              "type": "AzureBlobFSReadSettings"
+              "type": "AzureBlobFSReadSettings",
+              "recursive": false
+            },
+            "formatSettings": {
+              "type": "JsonReadSettings"
             }
           },
-          "sink": {
-            "type": "AzureSqlSink",
-            "preCopyScript": "TRUNCATE TABLE stg.DimDate",
-            "writeBatchSize": 20000,
-            "tableOption": "none"
+          "dataset": {
+            "referenceName": "DS_AuditJson",
+            "type": "DatasetReference",
+            "parameters": {
+              "folder": "state",
+              "file": "pipeline_state.json"
+            }
           },
-          "enableStaging": false
+          "firstRowOnly": true
         }
       },
       {
-        "name": "Copy_DimProduct_to_Staging",
-        "type": "Copy",
+        "name": "Lookup_Last_Warehouse_Load",
+        "type": "Lookup",
         "dependsOn": [
           {
-            "activity": "If_Run_Spark_Notebooks",
+            "activity": "Check_Python_Job_Succeeded",
             "dependencyConditions": [
               "Succeeded"
             ]
           }
         ],
         "policy": {
-          "timeout": "0.00:30:00",
+          "timeout": "0.00:05:00",
           "retry": 2,
-          "retryIntervalInSeconds": 30
+          "retryIntervalInSeconds": 20
         },
-        "inputs": [
-          {
-            "referenceName": "DS_CuratedParquet",
-            "type": "DatasetReference",
-            "parameters": {
-              "table": "dim_product"
-            }
-          }
-        ],
-        "outputs": [
-          {
-            "referenceName": "DS_SqlStaging",
-            "type": "DatasetReference",
-            "parameters": {
-              "tableName": "DimProduct"
-            }
-          }
-        ],
         "typeProperties": {
           "source": {
-            "type": "ParquetSource",
+            "type": "JsonSource",
             "storeSettings": {
-              "type": "AzureBlobFSReadSettings"
+              "type": "AzureBlobFSReadSettings",
+              "recursive": false
+            },
+            "formatSettings": {
+              "type": "JsonReadSettings"
             }
           },
-          "sink": {
-            "type": "AzureSqlSink",
-            "preCopyScript": "TRUNCATE TABLE stg.DimProduct",
-            "writeBatchSize": 20000,
-            "tableOption": "none"
+          "dataset": {
+            "referenceName": "DS_AuditJson",
+            "type": "DatasetReference",
+            "parameters": {
+              "folder": "adf",
+              "file": "last_warehouse_load.json"
+            }
           },
-          "enableStaging": false
+          "firstRowOnly": true
         }
       },
       {
-        "name": "Copy_DimCustomer_to_Staging",
-        "type": "Copy",
+        "name": "If_Warehouse_Needs_Load",
+        "type": "IfCondition",
         "dependsOn": [
+          {
+            "activity": "Lookup_Curated_State",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Lookup_Last_Warehouse_Load",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
           {
             "activity": "If_Run_Spark_Notebooks",
             "dependencyConditions": [
@@ -237,206 +384,359 @@
             ]
           }
         ],
-        "policy": {
-          "timeout": "0.00:30:00",
-          "retry": 2,
-          "retryIntervalInSeconds": 30
-        },
-        "inputs": [
-          {
-            "referenceName": "DS_CuratedParquet",
-            "type": "DatasetReference",
-            "parameters": {
-              "table": "dim_customer"
-            }
-          }
-        ],
-        "outputs": [
-          {
-            "referenceName": "DS_SqlStaging",
-            "type": "DatasetReference",
-            "parameters": {
-              "tableName": "DimCustomer"
-            }
-          }
-        ],
+        "description": "Load only when the published curated run differs from the last one loaded into SQL (keeps the serverless database asleep on unchanged days), or when forced.",
         "typeProperties": {
-          "source": {
-            "type": "ParquetSource",
-            "storeSettings": {
-              "type": "AzureBlobFSReadSettings"
-            }
+          "expression": {
+            "value": "@or(equals(toLower(pipeline().parameters.force_warehouse_load), 'true'), or(equals(toLower(pipeline().parameters.simulate_failure), 'true'), not(equals(activity('Lookup_Curated_State').output.firstRow.last_published.run_id, activity('Lookup_Last_Warehouse_Load').output.firstRow.curated_run_id))))",
+            "type": "Expression"
           },
-          "sink": {
-            "type": "AzureSqlSink",
-            "preCopyScript": "TRUNCATE TABLE stg.DimCustomer",
-            "writeBatchSize": 20000,
-            "tableOption": "none"
-          },
-          "enableStaging": false
-        }
-      },
-      {
-        "name": "Copy_DimStore_to_Staging",
-        "type": "Copy",
-        "dependsOn": [
-          {
-            "activity": "If_Run_Spark_Notebooks",
-            "dependencyConditions": [
-              "Succeeded"
-            ]
-          }
-        ],
-        "policy": {
-          "timeout": "0.00:30:00",
-          "retry": 2,
-          "retryIntervalInSeconds": 30
-        },
-        "inputs": [
-          {
-            "referenceName": "DS_CuratedParquet",
-            "type": "DatasetReference",
-            "parameters": {
-              "table": "dim_store"
-            }
-          }
-        ],
-        "outputs": [
-          {
-            "referenceName": "DS_SqlStaging",
-            "type": "DatasetReference",
-            "parameters": {
-              "tableName": "DimStore"
-            }
-          }
-        ],
-        "typeProperties": {
-          "source": {
-            "type": "ParquetSource",
-            "storeSettings": {
-              "type": "AzureBlobFSReadSettings"
-            }
-          },
-          "sink": {
-            "type": "AzureSqlSink",
-            "preCopyScript": "TRUNCATE TABLE stg.DimStore",
-            "writeBatchSize": 20000,
-            "tableOption": "none"
-          },
-          "enableStaging": false
-        }
-      },
-      {
-        "name": "Copy_FactSales_to_Staging",
-        "type": "Copy",
-        "dependsOn": [
-          {
-            "activity": "If_Run_Spark_Notebooks",
-            "dependencyConditions": [
-              "Succeeded"
-            ]
-          }
-        ],
-        "policy": {
-          "timeout": "0.00:30:00",
-          "retry": 2,
-          "retryIntervalInSeconds": 30
-        },
-        "inputs": [
-          {
-            "referenceName": "DS_CuratedParquet",
-            "type": "DatasetReference",
-            "parameters": {
-              "table": {
-                "value": "@if(equals(toLower(pipeline().parameters.simulate_failure), 'true'), 'fact_sales_MISSING', 'fact_sales')",
-                "type": "Expression"
+          "ifTrueActivities": [
+            {
+              "name": "Copy_DimDate_to_Staging",
+              "type": "Copy",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.00:30:00",
+                "retry": 2,
+                "retryIntervalInSeconds": 30
+              },
+              "inputs": [
+                {
+                  "referenceName": "DS_CuratedParquet",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "table": "dim_date"
+                  }
+                }
+              ],
+              "outputs": [
+                {
+                  "referenceName": "DS_SqlStaging",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "tableName": "DimDate"
+                  }
+                }
+              ],
+              "typeProperties": {
+                "source": {
+                  "type": "ParquetSource",
+                  "storeSettings": {
+                    "type": "AzureBlobFSReadSettings"
+                  }
+                },
+                "sink": {
+                  "type": "AzureSqlSink",
+                  "preCopyScript": "TRUNCATE TABLE stg.DimDate",
+                  "writeBatchSize": 20000,
+                  "tableOption": "none"
+                },
+                "enableStaging": false
+              }
+            },
+            {
+              "name": "Copy_DimProduct_to_Staging",
+              "type": "Copy",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.00:30:00",
+                "retry": 2,
+                "retryIntervalInSeconds": 30
+              },
+              "inputs": [
+                {
+                  "referenceName": "DS_CuratedParquet",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "table": "dim_product"
+                  }
+                }
+              ],
+              "outputs": [
+                {
+                  "referenceName": "DS_SqlStaging",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "tableName": "DimProduct"
+                  }
+                }
+              ],
+              "typeProperties": {
+                "source": {
+                  "type": "ParquetSource",
+                  "storeSettings": {
+                    "type": "AzureBlobFSReadSettings"
+                  }
+                },
+                "sink": {
+                  "type": "AzureSqlSink",
+                  "preCopyScript": "TRUNCATE TABLE stg.DimProduct",
+                  "writeBatchSize": 20000,
+                  "tableOption": "none"
+                },
+                "enableStaging": false
+              }
+            },
+            {
+              "name": "Copy_DimCustomer_to_Staging",
+              "type": "Copy",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.00:30:00",
+                "retry": 2,
+                "retryIntervalInSeconds": 30
+              },
+              "inputs": [
+                {
+                  "referenceName": "DS_CuratedParquet",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "table": "dim_customer"
+                  }
+                }
+              ],
+              "outputs": [
+                {
+                  "referenceName": "DS_SqlStaging",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "tableName": "DimCustomer"
+                  }
+                }
+              ],
+              "typeProperties": {
+                "source": {
+                  "type": "ParquetSource",
+                  "storeSettings": {
+                    "type": "AzureBlobFSReadSettings"
+                  }
+                },
+                "sink": {
+                  "type": "AzureSqlSink",
+                  "preCopyScript": "TRUNCATE TABLE stg.DimCustomer",
+                  "writeBatchSize": 20000,
+                  "tableOption": "none"
+                },
+                "enableStaging": false
+              }
+            },
+            {
+              "name": "Copy_DimStore_to_Staging",
+              "type": "Copy",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.00:30:00",
+                "retry": 2,
+                "retryIntervalInSeconds": 30
+              },
+              "inputs": [
+                {
+                  "referenceName": "DS_CuratedParquet",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "table": "dim_store"
+                  }
+                }
+              ],
+              "outputs": [
+                {
+                  "referenceName": "DS_SqlStaging",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "tableName": "DimStore"
+                  }
+                }
+              ],
+              "typeProperties": {
+                "source": {
+                  "type": "ParquetSource",
+                  "storeSettings": {
+                    "type": "AzureBlobFSReadSettings"
+                  }
+                },
+                "sink": {
+                  "type": "AzureSqlSink",
+                  "preCopyScript": "TRUNCATE TABLE stg.DimStore",
+                  "writeBatchSize": 20000,
+                  "tableOption": "none"
+                },
+                "enableStaging": false
+              }
+            },
+            {
+              "name": "Copy_FactSales_to_Staging",
+              "type": "Copy",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.00:30:00",
+                "retry": 2,
+                "retryIntervalInSeconds": 30
+              },
+              "inputs": [
+                {
+                  "referenceName": "DS_CuratedParquet",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "table": {
+                      "value": "@if(equals(toLower(pipeline().parameters.simulate_failure), 'true'), 'fact_sales_MISSING', 'fact_sales')",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              ],
+              "outputs": [
+                {
+                  "referenceName": "DS_SqlStaging",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "tableName": "FactSales"
+                  }
+                }
+              ],
+              "typeProperties": {
+                "source": {
+                  "type": "ParquetSource",
+                  "storeSettings": {
+                    "type": "AzureBlobFSReadSettings"
+                  }
+                },
+                "sink": {
+                  "type": "AzureSqlSink",
+                  "preCopyScript": "TRUNCATE TABLE stg.FactSales",
+                  "writeBatchSize": 20000,
+                  "tableOption": "none"
+                },
+                "enableStaging": false
+              }
+            },
+            {
+              "name": "SP_Swap_Staging_Into_Warehouse",
+              "type": "SqlServerStoredProcedure",
+              "dependsOn": [
+                {
+                  "activity": "Copy_DimDate_to_Staging",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                },
+                {
+                  "activity": "Copy_DimProduct_to_Staging",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                },
+                {
+                  "activity": "Copy_DimCustomer_to_Staging",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                },
+                {
+                  "activity": "Copy_DimStore_to_Staging",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                },
+                {
+                  "activity": "Copy_FactSales_to_Staging",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "policy": {
+                "timeout": "0.00:30:00",
+                "retry": 0
+              },
+              "linkedServiceName": {
+                "referenceName": "LS_AzureSql",
+                "type": "LinkedServiceReference"
+              },
+              "typeProperties": {
+                "storedProcedureName": "[dw].[usp_swap_from_staging]",
+                "storedProcedureParameters": {
+                  "pipeline_run_id": {
+                    "value": {
+                      "value": "@pipeline().RunId",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  },
+                  "source": {
+                    "value": {
+                      "value": "@concat('adf:curated:', activity('Lookup_Curated_State').output.firstRow.last_published.run_id)",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  }
+                }
+              }
+            },
+            {
+              "name": "Record_Warehouse_Load",
+              "type": "WebActivity",
+              "dependsOn": [
+                {
+                  "activity": "SP_Swap_Staging_Into_Warehouse",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "policy": {
+                "timeout": "0.00:05:00",
+                "retry": 2,
+                "retryIntervalInSeconds": 20
+              },
+              "typeProperties": {
+                "method": "PUT",
+                "url": {
+                  "value": "@concat('https://', pipeline().parameters.storage_account, '.blob.core.windows.net/audit/', 'adf/last_warehouse_load.json')",
+                  "type": "Expression"
+                },
+                "headers": {
+                  "x-ms-blob-type": "BlockBlob",
+                  "x-ms-version": "2023-11-03",
+                  "Content-Type": "application/json"
+                },
+                "body": {
+                  "value": "@concat('{\"curated_run_id\":\"', activity('Lookup_Curated_State').output.firstRow.last_published.run_id, '\",\"adf_run_id\":\"', pipeline().RunId, '\",\"loaded_utc\":\"', utcnow(), '\"}')",
+                  "type": "Expression"
+                },
+                "authentication": {
+                  "type": "MSI",
+                  "resource": "https://storage.azure.com"
+                }
+              }
+            },
+            {
+              "name": "Set_Action_Loaded",
+              "type": "SetVariable",
+              "dependsOn": [
+                {
+                  "activity": "Record_Warehouse_Load",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "typeProperties": {
+                "variableName": "warehouse_action",
+                "value": "loaded"
               }
             }
-          }
-        ],
-        "outputs": [
-          {
-            "referenceName": "DS_SqlStaging",
-            "type": "DatasetReference",
-            "parameters": {
-              "tableName": "FactSales"
+          ],
+          "ifFalseActivities": [
+            {
+              "name": "Set_Action_Skipped",
+              "type": "SetVariable",
+              "dependsOn": [],
+              "typeProperties": {
+                "variableName": "warehouse_action",
+                "value": "skipped_curated_unchanged"
+              }
             }
-          }
-        ],
-        "typeProperties": {
-          "source": {
-            "type": "ParquetSource",
-            "storeSettings": {
-              "type": "AzureBlobFSReadSettings"
-            }
-          },
-          "sink": {
-            "type": "AzureSqlSink",
-            "preCopyScript": "TRUNCATE TABLE stg.FactSales",
-            "writeBatchSize": 20000,
-            "tableOption": "none"
-          },
-          "enableStaging": false
-        }
-      },
-      {
-        "name": "SP_Swap_Staging_Into_Warehouse",
-        "type": "SqlServerStoredProcedure",
-        "dependsOn": [
-          {
-            "activity": "Copy_DimDate_to_Staging",
-            "dependencyConditions": [
-              "Succeeded"
-            ]
-          },
-          {
-            "activity": "Copy_DimProduct_to_Staging",
-            "dependencyConditions": [
-              "Succeeded"
-            ]
-          },
-          {
-            "activity": "Copy_DimCustomer_to_Staging",
-            "dependencyConditions": [
-              "Succeeded"
-            ]
-          },
-          {
-            "activity": "Copy_DimStore_to_Staging",
-            "dependencyConditions": [
-              "Succeeded"
-            ]
-          },
-          {
-            "activity": "Copy_FactSales_to_Staging",
-            "dependencyConditions": [
-              "Succeeded"
-            ]
-          }
-        ],
-        "policy": {
-          "timeout": "0.00:30:00",
-          "retry": 0
-        },
-        "linkedServiceName": {
-          "referenceName": "LS_AzureSql",
-          "type": "LinkedServiceReference"
-        },
-        "typeProperties": {
-          "storedProcedureName": "[dw].[usp_swap_from_staging]",
-          "storedProcedureParameters": {
-            "pipeline_run_id": {
-              "value": {
-                "value": "@pipeline().RunId",
-                "type": "Expression"
-              },
-              "type": "String"
-            },
-            "source": {
-              "value": "adf:curated",
-              "type": "String"
-            }
-          }
+          ]
         }
       },
       {
@@ -444,7 +744,7 @@
         "type": "WebActivity",
         "dependsOn": [
           {
-            "activity": "SP_Swap_Staging_Into_Warehouse",
+            "activity": "If_Warehouse_Needs_Load",
             "dependencyConditions": [
               "Succeeded"
             ]
@@ -467,7 +767,7 @@
             "Content-Type": "application/json"
           },
           "body": {
-            "value": "@concat('{\"pipeline\":\"', pipeline().Pipeline, '\",\"run_id\":\"', pipeline().RunId, '\",\"status\":\"Succeeded\",\"finished_utc\":\"', utcnow(), '\"}')",
+            "value": "@concat('{\"pipeline\":\"', pipeline().Pipeline, '\",\"run_id\":\"', pipeline().RunId, '\",\"trigger\":\"', pipeline().TriggerName, '\",\"status\":\"Succeeded\",\"python_job_execution\":\"', activity('Start_Python_Pipeline_Job').output.name, '\",\"curated_run_id\":\"', activity('Lookup_Curated_State').output.firstRow.last_published.run_id, '\",\"warehouse\":\"', variables('warehouse_action'), '\",\"finished_utc\":\"', utcnow(), '\"}')",
             "type": "Expression"
           },
           "authentication": {
@@ -481,7 +781,7 @@
         "type": "WebActivity",
         "dependsOn": [
           {
-            "activity": "SP_Swap_Staging_Into_Warehouse",
+            "activity": "If_Warehouse_Needs_Load",
             "dependencyConditions": [
               "Failed",
               "Skipped"
@@ -505,7 +805,7 @@
             "Content-Type": "application/json"
           },
           "body": {
-            "value": "@concat('{\"severity\":\"ERROR\",\"pipeline\":\"', pipeline().Pipeline, '\",\"run_id\":\"', pipeline().RunId, '\",\"status\":\"Failed\",\"raised_utc\":\"', utcnow(), '\",\"note\":\"See Data Factory Monitor for the failed activity and error\"}')",
+            "value": "@concat('{\"severity\":\"ERROR\",\"pipeline\":\"', pipeline().Pipeline, '\",\"run_id\":\"', pipeline().RunId, '\",\"trigger\":\"', pipeline().TriggerName, '\",\"status\":\"Failed\",\"python_job_status\":\"', variables('job_status'), '\",\"raised_utc\":\"', utcnow(), '\",\"note\":\"See Data Factory Monitor for the failed activity and error\"}')",
             "type": "Expression"
           },
           "authentication": {
@@ -535,9 +835,8 @@
       }
     ],
     "annotations": [
-      "DEPI",
-      "FR-12",
-      "FR-13"
+      "depi",
+      "retail"
     ]
   }
 }

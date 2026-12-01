@@ -1,0 +1,13 @@
+{
+  "linkedServiceName": {"referenceName": "LS_ADLS", "type": "LinkedServiceReference"},
+  "parameters": {"folder": {"type": "string"}, "file": {"type": "string"}},
+  "type": "Json",
+  "typeProperties": {
+    "location": {
+      "type": "AzureBlobFSLocation",
+      "fileSystem": "audit",
+      "folderPath": {"value": "@dataset().folder", "type": "Expression"},
+      "fileName": {"value": "@dataset().file", "type": "Expression"}
+    }
+  }
+}

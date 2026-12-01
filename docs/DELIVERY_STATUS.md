@@ -1,6 +1,6 @@
 # Delivery status (honest implementation boundary)
 
-_Last updated: 28 Nov 2026 (evening). The full explanation is the Project Guide ([PROJECT_GUIDE.html](PROJECT_GUIDE.html); also published as a private page at claude.ai/artifact/96AzjTT6SjU7Hjn5qV11Zn)._
+_Last updated: 1 Dec 2026. The full explanation is the Project Guide ([PROJECT_GUIDE.html](PROJECT_GUIDE.html); also published as a private page at claude.ai/artifact/96AzjTT6SjU7Hjn5qV11Zn)._
 
 ## Verified against the live Azure subscription (Azure for Students)
 
@@ -15,6 +15,9 @@ _Last updated: 28 Nov 2026 (evening). The full explanation is the Project Guide 
 | **Azure SQL warehouse** (`sqldb-depi-retail`, serverless, Entra-only) | `reports/warehouse/*.json` | ✅ 11/11: row counts + total sales = curated, 4 enforced FKs, 4 `rpt` views |
 | **Analytics on the warehouse** | `reports/analytics/warehouse_*` | ✅ 14/14 < 0.65 s; answers identical to DuckDB over ADLS |
 | **Data Factory** `PL_Retail_EndToEnd` | `reports/adf/adf_run_history.csv`, ADF Monitor, `dw.LoadAudit` | ✅ **3/3 consecutive successful runs** (28 Nov, 110–121 s each: 5 parallel copies ADLS → stg, transactional swap, success record) + deliberate failure demo (missing fact file → alert blob in `audit/alerts`, pipeline Failed, warehouse kept the last good load). The SQL server allows Azure services (team decision, 28 Nov) |
+| **Processing in Azure** (Container Apps job `caj-depi-retail-pipeline`) | `audit/runs/`, `audit/latest/run_manifest.json`, Log Analytics | ✅ 30 Nov: reads `raw` in place, writes processed/curated/audit directly; SUCCESS in 14 s; curated content hash identical to the PC-published layer, 0 rows changed; forced reprocess identical |
+| **Daily schedule, whole flow in Azure** (`TR_Daily_0200_UTC` → `PL_Retail_EndToEnd`) | ADF Monitor, `reports/adf/adf_run_history.csv`, `audit/adf/runs/` | ✅ 30 Nov: job + warehouse load 246 s; unchanged data 84 s (load skipped, SQL stays paused); copy-failure demo and job-failure test both Failed with alert, warehouse untouched. Trigger started; first scheduled run 1 Dec 02:00 UTC |
+| **Simulated live feed, event-driven runs** (replay job → `raw/extracts/<day>/` → `TR_Raw_Extract_Ready` → `PL_Retail_EndToEnd`) | `raw/extracts/`, `audit/adf/runs/`, `audit/latest/run_manifest.json` | ✅ 1 Dec: base extract (31 Jul 2018) → pipeline started by the event, Succeeded in 188 s, warehouse loaded (105,401 fact rows). 1 Aug → 194 s, warehouse loaded; change summary: 347 sales lines inserted, 691 updated (status changes), 0 removed; 311 new customers, 98 products, 6 sellers. `-Reset` → back to 31 Jul in 176 s. An extract after the last activity reproduces the full archive exactly (local check) |
 | **Databricks** notebooks NB_01–03 | `databricks/notebooks/` | 🟡 imported; serverless Spark runs; lake access needs the UC storage credential (identity-sync issue) |
 | Failure alerting | `reports/orchestration/alerts/ALERT_*.json` (deliberate failure demo) | ✅ alert file + notification + non-zero exit |
 | Audit trail in cloud | `audit` container: runs, quality history, quarantine, drift, orchestration, alerts | ✅ |

@@ -180,15 +180,15 @@ def test_missing_archive_is_recorded_as_failed_error(tmp_path):
 def test_curated_publish_is_atomic_when_a_write_fails(tmp_path, monkeypatch):
     out = tmp_path / "lake"
     run_pipeline(str(write_archive(tmp_path / "good.zip", tables())), str(out), "csv")
-    import retail_dwh.pipeline as pipeline_module
-    real_write = pipeline_module.write_frame
+    from retail_dwh.lake import Lake
+    real_write = Lake.write_frame
 
-    def flaky(frame, path, fmt):
-        if "fact_sales" in str(path):
+    def flaky(self, frame, zone, rel_stem, fmt):
+        if zone == "curated" and "fact_sales" in rel_stem:
             raise OSError("disk full (simulated)")
-        return real_write(frame, path, fmt)
+        return real_write(self, frame, zone, rel_stem, fmt)
 
-    monkeypatch.setattr(pipeline_module, "write_frame", flaky)
+    monkeypatch.setattr(Lake, "write_frame", flaky)
     v2 = tables()
     v2[PRODUCTS][1]["product_weight_g"] = 555
     with pytest.raises(OSError):

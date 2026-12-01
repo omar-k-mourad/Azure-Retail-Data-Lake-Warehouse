@@ -1,0 +1,14 @@
+{
+  "description": "Starts the platform as soon as a daily extract is complete: fires when raw/extracts/<day>/_ready.json is written (the replay writes it after the day's 9 files). Runs queue one at a time because the pipeline's concurrency is 1.",
+  "type": "BlobEventsTrigger",
+  "typeProperties": {
+    "blobPathBeginsWith": "/raw/blobs/extracts/",
+    "blobPathEndsWith": "_ready.json",
+    "ignoreEmptyBlobs": true,
+    "scope": "/subscriptions/a0dfb4b5-b3d9-479c-9ac2-c4a2bc57636d/resourceGroups/rg-depi-retail-dev/providers/Microsoft.Storage/storageAccounts/depiretaildata2026",
+    "events": ["Microsoft.Storage.BlobCreated"]
+  },
+  "pipelines": [
+    {"pipelineReference": {"referenceName": "PL_Retail_EndToEnd", "type": "PipelineReference"}, "parameters": {}}
+  ]
+}

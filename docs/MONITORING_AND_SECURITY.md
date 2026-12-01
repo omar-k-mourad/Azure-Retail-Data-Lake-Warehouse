@@ -2,44 +2,43 @@
 
 ## 1. Orchestration
 
-Two orchestrators cover different parts of the flow.
+Since 30 Nov the whole flow runs in Azure. Data Factory is the single orchestrator. Since 1 Dec it is event-driven: the storage event trigger `TR_Raw_Extract_Ready` starts it when a daily extract is complete (`raw/extracts/<day>/_ready.json`), and `TR_Daily_0200_UTC` runs it every day at 02:00 UTC as a safety net. The pipeline's concurrency is 1, so runs queue and never overlap.
 
-### Data Factory: `PL_Retail_EndToEnd` (lake → warehouse)
+### Data Factory: `PL_Retail_EndToEnd` (raw → warehouse)
 
 | Step | Activity | Behaviour |
 |---|---|---|
-| 1 | `If_Run_Spark_Notebooks` | Runs NB_01 → NB_02 → NB_03 when `run_spark = true` (off until Spark can read the lake) |
-| 2 | 5 × `Copy_<Table>_to_Staging` | Parallel copies from `curated/<table>/data.parquet` to `stg.<Table>`; truncate first; retry 2 |
-| 3 | `SP_Swap_Staging_Into_Warehouse` | Only if all copies succeeded; transactional replace of `dw.*`; logs `dw.LoadAudit` |
-| 4a | `Record_Success` | Writes `audit/adf/runs/<run>.json` |
-| 4b | `Record_Failure_Alert` → `Fail_With_Handled_Error` | Writes `audit/alerts/adf_<run>.json`, then fails the run with `DEPI-PIPELINE-FAILED` |
+| 1 | `Start_Python_Pipeline_Job` | Starts the Container Apps job `caj-depi-retail-pipeline` (`retail-dwh run-lake`: raw → processed → curated in ADLS, quality gate, quarantine, reconciliation, drift) |
+| 2 | `Wait_For_Python_Job` | Polls the job every 15 s until it ends (timeout 45 min) |
+| 3 | `Check_Python_Job_Succeeded` | A failed job (exit code 1 = error, 2 = CRITICAL quality failure) fails the run with `DEPI-PYTHON-JOB-FAILED` |
+| 4 | `If_Run_Spark_Notebooks` | NB_01 → NB_03 when `run_spark = true` (off until Spark can read the lake) |
+| 5 | `If_Warehouse_Needs_Load` | Only when curated changed since the last load (or forced): 5 parallel copies to `stg` (retry 2) → `usp_swap_from_staging` (one transaction, logs `dw.LoadAudit`) → marker `audit/adf/last_warehouse_load.json` |
+| 6a | `Record_Success` | Writes `audit/adf/runs/<run>.json` (trigger, job execution, curated run, `loaded` or `skipped_curated_unchanged`) |
+| 6b | `Record_Failure_Alert` → `Fail_With_Handled_Error` | Writes `audit/alerts/adf_<run>.json`, then fails the run with `DEPI-PIPELINE-FAILED` |
 
-Trigger and follow a run: `scripts/run_adf_pipeline.py [--runs N] [--simulate-failure]`. History: `reports/adf/adf_run_history.csv` and Data Factory Monitor. Result on 28 Nov: 3/3 successful runs (110–121 s) and a handled-failure demo. Details: [`adf/README.md`](../adf/README.md).
+Run it now and follow every activity: `scripts/run_adf_pipeline.py [--runs N] [--force-warehouse-load] [--simulate-failure]`. Results on 30 Nov: first load 246 s; unchanged data 84 s with the load skipped; copy-failure demo and job-failure test both Failed with an alert and the warehouse untouched. Details: [`adf/README.md`](../adf/README.md).
 
-### Local orchestrator: `scripts/orchestrate.py` (source → lake)
+### Development orchestrator: `scripts/orchestrate.py` (PC)
 
-| # | Step | What it proves |
-|---|---|---|
-| 1 | `pipeline` | Raw → processed → curated, quality gate, quarantine, reconciliation, drift |
-| 2 | `tests` | Full pytest suite; a failure blocks cloud publication |
-| 3 | `sync` | Incremental upload to ADLS, gated by the run manifest |
-| 4 | `validate_azure` | Curated re-downloaded from ADLS and validated (18 checks) |
-| 5 | `analytics` | 14 queries directly over ADLS, with timings |
+Still available for development: it runs the same pipeline on the local archive, the tests, a sync to ADLS, the Azure validation and the analytics suite, and alerts on failure (alert JSON, Windows notification, optional `ALERT_WEBHOOK_URL`). It is not needed for production runs. Evidence of its earlier runs is in `reports/orchestration/`.
 
-```powershell
-.\.venv\Scripts\python.exe scripts\orchestrate.py                    # one cloud cycle
-.\.venv\Scripts\python.exe scripts\orchestrate.py --runs 3 --force   # consecutive-run evidence
-.\.venv\Scripts\python.exe scripts\orchestrate.py --local-only       # no Azure
+### Where to look
+
+| Question | Place |
+|---|---|
+| Did last night's run succeed? | Data Factory Studio → Monitor → Pipeline runs, or Log Analytics table `ADFPipelineRun` |
+| Which day of data did a run process? | `audit/latest/run_manifest.json` → `source` ends with `raw/extracts/<day>`; the extract's numbers are in `raw/extracts/<day>/_ready.json` |
+| Why did the job fail? | Log Analytics table `ContainerAppConsoleLogs_CL` (the job prints its run manifest or the error), or `audit/latest/run_manifest.json` |
+| Quality results, quarantine, drift | `audit/reports/`, `audit/quarantine/`, `audit/runs/<run>/` |
+| What is in the warehouse? | `dw.LoadAudit` (`source` = `adf:curated:<curated run>`) |
+| Alerts | `audit/alerts/adf_<run>.json`; e-mail if `deploy_pipeline_job.ps1 -AlertEmail` was used |
+
+Example queries (Log Analytics workspace `log-depi-retail`):
+
+```kusto
+ADFPipelineRun | where Status in ("Succeeded", "Failed") | project TimeGenerated, RunId, Status, FailureType | order by TimeGenerated desc
+ContainerAppConsoleLogs_CL | where ContainerJobName_s == "caj-depi-retail-pipeline" | project TimeGenerated, ContainerGroupName_s, Log_s | order by TimeGenerated desc
 ```
-
-| Evidence | Local path | In the `audit` container |
-|---|---|---|
-| Cycle log and step durations | `reports/orchestration/<id>/` | `orchestration/<id>/` |
-| Orchestration history | `reports/orchestration/orchestration_history.csv` | `orchestration/orchestration_history.csv` |
-| Pipeline run history | `data/lake/reports/run_history.csv` | `reports/run_history.csv` |
-| Rule history | `data/lake/reports/quality_history.csv` | `reports/quality_history.csv` |
-| Drift report | `data/lake/reports/quality_drift.json` | `reports/quality_drift.json` |
-| Alerts | `reports/orchestration/alerts/ALERT_<id>.json` | `alerts/` |
 
 ## 2. Drift monitoring
 
@@ -68,7 +67,7 @@ Alerts appear in the manifest (`drift_alerts`), `quality_drift.json`, and `drift
 | Encryption in transit | HTTPS only, TLS 1.2 minimum (storage and SQL) | S1.1, S1.2 |
 | No anonymous access | `allowBlobPublicAccess = false` | S1.3, S2.1, S2.2 |
 | Least privilege per zone | Roles scoped to individual containers | S3.x |
-| Immutable raw zone | No process writes to `raw`; Spark's identity is Reader there | Role assignments |
+| Immutable raw zone | No process writes to `raw`; the pipeline job and Spark identities are Reader there | Role assignments |
 | SQL authentication | Entra ID only; no SQL logins or passwords | Server setting |
 | SQL authorisation | Analysts: SELECT on `rpt` only (`analyst_reader`). Data Factory: write `stg`, execute the swap procedure | `sql/10` |
 | SQL network | Firewall: team IPs + Azure services (needed by Data Factory) | Server firewall |
@@ -78,8 +77,10 @@ Alerts appear in the manifest (`drift_alerts`), `quality_drift.json`, and `drift
 
 | Identity | Storage | SQL | Other |
 |---|---|---|---|
-| Team account | Read and write (runs the sync and loader) | Entra admin of the server | Administers the resources |
-| Data Factory managed identity | Reader on `curated`; Contributor on `audit` | `stg` write, execute swap | Contributor on the Databricks workspace |
+| Team account | Read and write (development runs, sync, loader) | Entra admin of the server | Administers the resources |
+| Pipeline job managed identity | Reader on `raw`; Contributor on `processed`, `curated`, `audit` | none | AcrPull on the registry |
+| Replay job managed identity | Reader on `source`; Contributor on `raw` (its only writer) | none | AcrPull on the registry |
+| Data Factory managed identity | Reader on `curated`; Contributor on `audit` | `stg` write, execute swap | Container Apps Jobs Operator on the job; Contributor on the Databricks workspace |
 | Databricks access connector | Reader on `raw`; Contributor on `processed`, `curated`, `audit` | none | Used once the Unity Catalog credential exists |
 | Analyst | Reader on `curated` only | `analyst_reader` | none |
 

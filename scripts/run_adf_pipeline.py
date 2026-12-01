@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
-"""Trigger PL_Retail_EndToEnd in Azure Data Factory, wait, and record the result.
+"""Trigger PL_Retail_EndToEnd in Azure Data Factory now, wait, and record the result.
+
+The pipeline also runs on its own every day (trigger TR_Daily_0200_UTC); this script is
+for on-demand runs and evidence. It starts the Python pipeline job in Azure, waits for it,
+and loads the warehouse when curated changed.
 
     python scripts/run_adf_pipeline.py                         # normal run
+    python scripts/run_adf_pipeline.py --force-warehouse-load  # reload SQL even if curated is unchanged
     python scripts/run_adf_pipeline.py --simulate-failure      # handled-failure demo (FR-13)
     python scripts/run_adf_pipeline.py --runs 3                # consecutive-run evidence (K1)
 
@@ -23,8 +28,9 @@ ROOT = Path(__file__).resolve().parents[1]
 RG, ADF, PIPELINE = "rg-depi-retail-dev", "adf-depi-retail-2026", "PL_Retail_EndToEnd"
 
 
-def run_once(simulate_failure: bool, run_spark: bool) -> dict:
-    params = json.dumps({"simulate_failure": str(simulate_failure).lower(), "run_spark": str(run_spark).lower()})
+def run_once(simulate_failure: bool, run_spark: bool, force_load: bool = False) -> dict:
+    params = json.dumps({"simulate_failure": str(simulate_failure).lower(), "run_spark": str(run_spark).lower(),
+                         "force_warehouse_load": str(force_load).lower()})
     run_id = az_json(["datafactory", "pipeline", "create-run", "-g", RG, "--factory-name", ADF, "-n", PIPELINE,
                       "--parameters", params, "--query", "runId"])
     print(f"run {run_id} started (simulate_failure={simulate_failure}, run_spark={run_spark})", flush=True)
@@ -60,8 +66,9 @@ def main() -> int:
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--simulate-failure", action="store_true")
     ap.add_argument("--run-spark", action="store_true")
+    ap.add_argument("--force-warehouse-load", action="store_true")
     a = ap.parse_args()
-    results = [run_once(a.simulate_failure, a.run_spark) for _ in range(a.runs)]
+    results = [run_once(a.simulate_failure, a.run_spark, a.force_warehouse_load) for _ in range(a.runs)]
     expected = "Failed" if a.simulate_failure else "Succeeded"
     return 0 if all(r["status"] == expected for r in results) else 1
 
