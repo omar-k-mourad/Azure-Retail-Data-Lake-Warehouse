@@ -35,12 +35,14 @@ class Lake:
 
     # ------------------------------------------------------------- constructors
     @classmethod
-    def local(cls, root: str | Path) -> "Lake":
+    def local(cls, root: str | Path, audit_dir: str = "") -> "Lake":
+        """``audit_dir`` puts audit evidence in its own sub-folder (the Fabric lakehouse
+        uses ``audit``); by default it sits at the root, as in ``data/lake``."""
         base = Path(root).resolve()
         base.mkdir(parents=True, exist_ok=True)
         posix = base.as_posix()
         roots = {"source": f"{posix}/source", "raw": f"{posix}/raw", "processed": f"{posix}/processed",
-                 "curated": f"{posix}/curated", "audit": posix}
+                 "curated": f"{posix}/curated", "audit": f"{posix}/{audit_dir}" if audit_dir else posix}
         return cls(fsspec.filesystem("file", auto_mkdir=True), roots, f"local:{posix}")
 
     @classmethod

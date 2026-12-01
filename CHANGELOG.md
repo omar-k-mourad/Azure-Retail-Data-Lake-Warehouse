@@ -2,6 +2,15 @@
 
 Newest first. Requirement IDs refer to the DEPI Phase 1 Documentation v1.1. The reasons behind each change are explained in [docs/PROJECT_GUIDE.html](docs/PROJECT_GUIDE.html).
 
+## 1 Dec 2026 (branch `fabric-platform`): Microsoft Fabric version
+
+- New `fabric/`: the platform on Fabric in one workspace. Lakehouse `lh_retail` (`Files/source`, `raw/extracts`, `processed`, `curated`, `audit`; Delta tables for the star schema), notebooks `nb_replay` and `nb_pipeline` that run the unchanged Python package from one uploaded wheel, pipeline `pl_daily`, `rpt` views on the SQL analytics endpoint (`fabric/sql/rpt_views.sql`), a Power BI report. Set up through the website; guide in `fabric/README.md`.
+- `Lake.local(root, audit_dir=...)` keeps audit evidence in its own folder (the lakehouse layout). Tests: 29/29.
+- Checked locally by executing both notebooks against a folder that stands in for the lakehouse: base extract → 105,401 fact rows published; 1 Aug → +347 inserted; unchanged rerun skipped; reset back to 31 Jul.
+- Running in Fabric (trial capacity): `pl_daily` delivers a day and publishes the Delta tables; the `rpt` views return 107,878 sale lines and 13,034,605.70 total sales at 7 Aug 2018, identical to the as-of cut computed from the original files. Power BI report `Retail Sales` on the Direct Lake model `sm_retail`.
+- `nb_replay` is a Python notebook (no Spark): with both notebooks on Spark the second step failed with `TooManyRequestsForCapacity` (HTTP 430). The guide covers choosing your own trial capacity, attaching the lakehouse to each notebook, and loading the source files from Azure when the upload times out.
+- Cost: the Azure version cost 3.06 USD from 1 Nov to 1 Dec (Cost Management); about 11.50 USD a month for one daily run at list prices, against 0.38 USD an hour for a Fabric F2 capacity while switched on (277 USD a month always on).
+
 ## 1 Dec 2026: simulated live feed and event-driven runs
 
 - Olist is historical, so a replay now plays the shop. The full dataset moved into a new `source` container (the shop's system). `retail-dwh replay` (`src/retail_dwh/replay.py`), run as the Container Apps job `caj-depi-retail-replay`, writes one **full daily extract** per call to `raw/extracts/<YYYY-MM-DD>/`, then `_ready.json`. The base extract holds the history to 31 Jul 2018; August 2018 is released one day at a time. Each extract shows the data as it stood at the end of its day: no deliveries, reviews or answers from the future, and the order status rolled back to match.

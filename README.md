@@ -48,6 +48,7 @@ flowchart LR
 | [`scripts/`](scripts) | Orchestrator, Azure validation, warehouse loader, analytics runner, security tests, Data Factory and Databricks runners ([README](scripts/README.md)) |
 | [`sql/`](sql) | Analytics queries (DuckDB and T-SQL) and the Azure SQL warehouse DDL ([README](sql/README.md)) |
 | [`adf/`](adf) | Data Factory pipelines, linked services, datasets and the daily trigger as deployed ([README](adf/README.md)) |
+| [`fabric/`](fabric) | The same platform on Microsoft Fabric: lakehouse, two notebooks, a pipeline, SQL views, Power BI; set up on the website ([README](fabric/README.md)) |
 | [`Dockerfile`](Dockerfile) | Image of the pipeline job (`retail-dwh run-lake`) |
 | [`databricks/`](databricks) | PySpark notebooks NB_01–NB_03 ([README](databricks/README.md)) |
 | [`azure/`](azure) | PowerShell for deployment of the cloud job, raw upload, lake sync, budgets and analyst access ([README](azure/README.md)) |

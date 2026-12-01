@@ -122,3 +122,19 @@ def test_replay_stops_after_the_last_day_with_activity(tmp_path):
     result = rp.replay(lake, days=10, base_date=date(2018, 8, 2))
     days = [r.get("extract_date") for r in result["released"]]
     assert days == ["2018-08-02", "2018-08-03", "2018-08-04", None]  # last activity: 4 Aug
+
+
+def test_lakehouse_layout_runs_replay_and_pipeline_with_audit_in_its_own_folder(tmp_path):
+    from retail_dwh.pipeline import run
+
+    lake = Lake.local(tmp_path / "Files", audit_dir="audit")       # the Fabric lakehouse layout
+    for name, rows in TABLES.items():
+        lake.write_bytes("source", name, frame(rows).to_csv(index=False).encode("utf-8"))
+    rp.replay(lake, days=2)
+    result = run(LakeRawSource(lake), lake)
+    assert result["status"] in {"SUCCESS", "SUCCESS_WITH_WARNINGS"}
+    root = tmp_path / "Files"
+    assert (root / "audit" / "state" / "pipeline_state.json").exists()
+    assert (root / "audit" / "latest" / "run_manifest.json").exists()
+    assert (root / "curated" / "fact_sales" / "data.parquet").exists()
+    assert not (root / "state").exists()                             # nothing audit-related at the root
