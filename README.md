@@ -2,6 +2,10 @@
 
 A daily batch platform for retail analytics on **Microsoft Fabric**, built for the DEPI Data Engineering graduation project. Each night the shop delivers an extract of its order system; Spark checks it against 38 data-quality rules, builds a star schema and merges it into Delta tables that analysts query in SQL and managers read in Power BI. A broken delivery is stopped before it reaches the report.
 
+**Project documentation:** [Word](docs/DEPI_Project_Documentation_v2.0.docx) · [PDF](docs/DEPI_Project_Documentation_v2.0.pdf) · [presentation](docs/DEPI_Retail_Data_Platform.pptx)
+
+![The Retail Sales report in Power BI](docs/screenshots/09_powerbi_report.png)
+
 ## The scenario
 
 [Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) is a Brazilian e-commerce marketplace whose public dataset covers about 100,000 orders from 2016 to 2018 in nine tables. Because the data is historical, a simulator plays the shop: the platform starts with the history up to **31 Jul 2018** and then receives **August 2018 one day at a time**, each day exactly as the shop's system would have exported it that night.
@@ -38,9 +42,10 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | | |
 |---|---|
 | Star schema | Fact Sales at order-line grain: 105,401 lines at 31 Jul 2018, then a few hundred per day (1 Aug: 347 new lines, 691 updated as orders moved on) |
+| Daily runs | The base load and eight nightly runs (1–8 Aug 2018), all `SUCCESS`; a faulty delivery (an order listed twice) stopped with `FAILED_QUALITY` and nothing published |
 | Data quality | 38 rules; 0 rows rejected; 4 WARN rules flag 174 rows for review |
 | Correctness | The Spark star schema equals the tested reference implementation row for row, on the base load and on an incremental day; a rerun changes nothing; a faulty delivery is stopped and the redelivery goes through |
-| Analytics | 4 reporting views, 14 business questions in T-SQL, a Power BI report |
+| Analytics | 4 reporting views, 14 business questions in T-SQL (each 1.5–3.4 s on the SQL analytics endpoint), a Power BI report |
 | Cost | Runs on the free Fabric trial capacity; a paid F2 capacity would cost about 0.38 USD per hour while running |
 
 ## Repository
@@ -48,7 +53,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Path | Contents |
 |---|---|
 | [`fabric/`](fabric) | The platform: notebooks, SQL views and queries, and the setup guide |
-| [`docs/`](docs) | Architecture, data model, data quality, operations, testing, requirements |
+| [`docs/`](docs) | Project documentation and presentation; architecture, data model, data quality, operations, testing, requirements; [diagrams](docs/diagrams) and [screenshots](docs/screenshots) from Fabric |
 | [`src/retail_dwh/`](src/retail_dwh) | The shop simulator and the reference implementation the Spark notebooks are tested against |
 | [`tests/`](tests) | Unit tests of the reference package and end-to-end tests of the notebooks on local Spark |
 | [`config/`](config) | The data-quality rule catalogue |
@@ -78,6 +83,8 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Documentation
 
+- [Project documentation v2.0](docs/DEPI_Project_Documentation_v2.0.pdf) ([Word](docs/DEPI_Project_Documentation_v2.0.docx)): the full report following the DEPI guidelines, from planning and requirements to design, implementation, testing and the user manual
+- [Presentation](docs/DEPI_Retail_Data_Platform.pptx) and [project infographic](docs/DEPI_Roadmap_Slide.png)
 - [Architecture](docs/ARCHITECTURE.md): components, source contract, processing, security, monitoring, cost
 - [Data model](docs/DATA_MODEL.md): the star schema, keys, audit tables, views
 - [Data quality](docs/DATA_QUALITY.md): the 38 rules, severities, checks, results
