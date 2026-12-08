@@ -6,6 +6,10 @@ A daily batch platform for retail analytics on **Microsoft Fabric**, built for t
 
 ![The Retail Sales report in Power BI](docs/screenshots/09_powerbi_report.png)
 
+## At a glance
+
+![Project infographic: problem, solution, architecture, technology stack, timeline and outcomes](infograph.png)
+
 ## The scenario
 
 [Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) is a Brazilian e-commerce marketplace whose public dataset covers about 100,000 orders from 2016 to 2018 in nine tables. Because the data is historical, a simulator plays the shop: the platform starts with the history up to **31 Jul 2018** and then receives **August 2018 one day at a time**, each day exactly as the shop's system would have exported it that night.
@@ -84,7 +88,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Documentation
 
 - [Project documentation v2.0](docs/DEPI_Project_Documentation_v2.0.pdf) ([Word](docs/DEPI_Project_Documentation_v2.0.docx)): the full report following the DEPI guidelines, from planning and requirements to design, implementation, testing and the user manual
-- [Presentation](docs/DEPI_Retail_Data_Platform.pptx) and [project infographic](docs/DEPI_Roadmap_Slide.png)
+- [Presentation](docs/DEPI_Retail_Data_Platform.pptx) and [project infographic](infograph.png)
 - [Architecture](docs/ARCHITECTURE.md): components, source contract, processing, security, monitoring, cost
 - [Data model](docs/DATA_MODEL.md): the star schema, keys, audit tables, views
 - [Data quality](docs/DATA_QUALITY.md): the 38 rules, severities, checks, results
